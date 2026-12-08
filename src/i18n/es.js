@@ -464,4 +464,18 @@ module.exports = {
   "Digital Business Card": "Tarjeta de presentación digital",
   "{name} - Digital Business Card": "{name} - Tarjeta de presentación digital",
   "Not found": "No encontrado",
+  // --- Mejoras para vendedores: mensajes del servidor ---
+  "Please enter your name": "Escribe tu nombre",
+  "Company name too long": "El nombre de la empresa es demasiado largo",
+  "Please enter a valid phone number": "Escribe un teléfono válido",
+  "Please enter a valid email address": "Escribe un correo válido",
+  "Message too long": "El mensaje es demasiado largo",
+  "You must accept to continue": "Debes aceptar para continuar",
+  "Please enter a phone number or an email": "Escribe un teléfono o un correo para que podamos contactarte",
+  "The webhook is not configured": "El webhook no está configurado",
+  "The PDF is too large (maximum {mb} MB)": "El PDF es demasiado grande (máximo {mb} MB)",
+  "Invalid file type. Only PDF files are allowed.": "Tipo de archivo no válido. Solo se permiten PDF.",
+  "The scheduling link must be a valid https:// URL": "El enlace de agenda debe ser una URL https:// válida",
+  "Document": "Documento",
+  "Contact no longer available": "Contacto no disponible",
 };

@@ -23,6 +23,11 @@ const sharp = require('sharp');
 const { normalizeMatrixUrl } = require('./matrix-url');
 const { SHORT_CODE_LENGTH, generateShortCode } = require('./short-code');
 const { isValidEmail } = require('./email-validation');
+const {
+  registerVendedorRoutes, sanitizeHttpsUrl, sanitizeDocuments, sanitizeCertifications, sanitizeProjects
+} = require('./vendedor');
+// Se asigna al registrar las rutas de vendedor (ver registerVendedorRoutes más abajo)
+let vendedorApi = null;
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -628,7 +633,7 @@ const apiLimiter = rateLimit({
 
 const uploadLimiter = rateLimit({
   windowMs: 60 * 60 * 1000, // 1 hour
-  max: 10, // 10 uploads per hour
+  max: parseInt(process.env.UPLOAD_LIMIT_PER_HOUR, 10) || 30, // uploads per hour (30 por defecto: logos y fotos de proyectos)
   message: t('Too many upload attempts, please try again later.'),
   standardHeaders: true,
   legacyHeaders: false,
@@ -790,9 +795,9 @@ const handleValidationErrors = (req, res, next) => {
     
     // Make error messages more specific
     if (firstError.path === 'password' && firstError.msg.includes('length')) {
-      errorMessage = 'Password must be at least 8 characters long';
+      errorMessage = t('Password must be at least 8 characters long');
     } else if (firstError.path === 'email') {
-      errorMessage = 'Please enter a valid email address';
+      errorMessage = t('Please enter a valid email address');
     } else if (firstError.path === 'role') {
       errorMessage = 'Role must be either "owner" or "member"';
     }
@@ -1357,7 +1362,7 @@ app.get('/api/auth/me', requireAuth, apiLimiter, (req, res, next) => {
 const RESERVED_SLUGS = new Set([
   'api', 'admin', 'cards', 'uploads', 'manifest', 'icons', 'static', 'invite', 'invitations',
   'login', 'logout', 'people', 'settings', 'setup', 'users', 'reset-password', 'verify-email',
-  'forgot-password', 'change-password', 'preview', 'qr', 'short', 'new', 'edit', 'profile', 'account'
+  'forgot-password', 'change-password', 'preview', 'qr', 'short', 'new', 'edit', 'profile', 'account', 'contacts', 'stats'
 ]);
 
 // Returns an error message if a new card may not claim this slug, otherwise null.
@@ -1453,6 +1458,16 @@ const cardDataValidation = [
     normalizeMatrixUrl(value);
     return true;
   }),
+  body('scheduleUrl').optional().trim().custom((value) => {
+    if (value && !sanitizeHttpsUrl(value)) {
+      throw new Error(t('The scheduling link must be a valid https:// URL'));
+    }
+    return true;
+  }),
+  body('disabled').optional().isBoolean().withMessage('disabled must be a boolean'),
+  body('documents').optional().isArray({ max: 20 }).withMessage('Documents must be an array'),
+  body('certifications').optional().isArray({ max: 50 }).withMessage('Certifications must be an array'),
+  body('projects').optional().isArray({ max: 50 }).withMessage('Projects must be an array'),
   body('links').optional().isArray().withMessage('Links must be an array'),
   body('links.*.title').optional().trim().isLength({ max: 200 }).withMessage('Link title too long'),
   body('links.*.url').optional().trim().custom((value) => {
@@ -1567,6 +1582,7 @@ app.get('/api/admin/cards', requireAuth, apiLimiter, (req, res, next) => {
                 result.title = parsed.personal?.title || '';
                 result.avatar = parsed.images?.avatar || null;
                 result.email = (parsed.contact?.email || '').toLowerCase();
+                result.disabled = parsed.disabled === true;
               } catch (e) {
                 result.name = 'Invalid card data';
                 result.email = row.user_email;
@@ -1768,7 +1784,7 @@ app.get('/api/cards/short/:shortCode', cardReadLimiter, (req, res, next) => {
   // Short codes are case-sensitive, so use exact match
   // Also get organization slug so frontend can fetch correct settings
   db.get(`
-    SELECT c.data, c.short_code, o.slug as org_slug
+    SELECT c.data, c.short_code, c.user_id, o.slug as org_slug
     FROM cards c
     JOIN users u ON c.user_id = u.id
     LEFT JOIN organisations o ON u.organisation_id = o.id
@@ -1784,6 +1800,8 @@ app.get('/api/cards/short/:shortCode', cardReadLimiter, (req, res, next) => {
     }
     try {
       const cardData = JSON.parse(row.data);
+      // Tarjeta desactivada: solo datos de la organización, nada del vendedor
+      if (cardData.disabled === true) return vendedorApi.sendDisabledCard(res, next, row, cardData);
       // Include short_code and org_slug in response for frontend
       cardData._shortCode = row.short_code;
       if (row.org_slug) {
@@ -1881,7 +1899,7 @@ app.get('/api/cards/:identifier/preview.png', cardReadLimiter, [
 
     // Privacy Check: Return generic preview if card requires interaction or has obfuscation
     const privacy = cardData.privacy || {};
-    if (privacy.requireInteraction || privacy.clientSideObfuscation) {
+    if (privacy.requireInteraction || privacy.clientSideObfuscation || cardData.disabled === true) {
       console.log('[Preview] Privacy protection active for:', identifier);
       const genericImage = await generateGenericPreviewImage();
       if (!genericImage) {
@@ -1948,7 +1966,7 @@ app.get('/api/cards/:orgSlug/:cardSlug', cardReadLimiter, [
     log(`[API] Organization found (id: ${org.id}), querying card...`);
     // Find card within that organization
     db.get(`
-      SELECT c.data, c.short_code 
+      SELECT c.data, c.short_code, c.user_id
       FROM cards c
       JOIN users u ON c.user_id = u.id
       WHERE c.slug = ? AND u.organisation_id = ?
@@ -1964,6 +1982,7 @@ app.get('/api/cards/:orgSlug/:cardSlug', cardReadLimiter, [
       }
       try {
         const cardData = JSON.parse(row.data);
+        if (cardData.disabled === true) return vendedorApi.sendDisabledCard(res, next, row, cardData);
         // Include short_code in response for frontend QR generation
         cardData._shortCode = row.short_code;
         log(`[API] Card found, returning card data (has personal: ${!!cardData.personal})`);
@@ -1983,11 +2002,12 @@ app.get('/api/cards/:slug', cardReadLimiter, [
   const slug = req.params.slug.toLowerCase();
   // Public endpoint - get first card with this slug (multiple users can have same slug)
   // DEPRECATED: Use /api/cards/:orgSlug/:cardSlug or /api/cards/short/:shortCode instead
-  db.get("SELECT data, short_code FROM cards WHERE slug = ? LIMIT 1", [slug], (err, row) => {
+  db.get("SELECT data, short_code, user_id FROM cards WHERE slug = ? LIMIT 1", [slug], (err, row) => {
     if (err) return next(err);
     if (!row) return res.status(404).json({ error: t("Card not found") });
     try {
       const cardData = JSON.parse(row.data);
+      if (cardData.disabled === true) return vendedorApi.sendDisabledCard(res, next, row, cardData);
       // Include short_code in response for frontend QR generation
       cardData._shortCode = row.short_code;
       res.setHeader('X-Deprecated', 'true');
@@ -2110,7 +2130,13 @@ app.post('/api/cards/:slug', requireAuth, apiLimiter, csrfProtection, [
       whatsapp: typeof req.body.sendDetails?.whatsapp === 'boolean' ? req.body.sendDetails.whatsapp : true,
       email: typeof req.body.sendDetails?.email === 'boolean' ? req.body.sendDetails.email : true,
       call: typeof req.body.sendDetails?.call === 'boolean' ? req.body.sendDetails.call : true
-    }
+    },
+    // Mejoras para vendedores (ver vendedor.js)
+    scheduleUrl: sanitizeHttpsUrl(req.body.scheduleUrl),
+    documents: sanitizeDocuments(req.body.documents, t('Document')),
+    certifications: sanitizeCertifications(req.body.certifications, sanitizeUploadUrl),
+    projects: sanitizeProjects(req.body.projects, sanitizeUploadUrl),
+    disabled: req.body.disabled === true
   };
 
   // Defaults used when a card-level setting group is locked by the organisation
@@ -2172,6 +2198,8 @@ app.post('/api/cards/:slug', requireAuth, apiLimiter, csrfProtection, [
     // of what was submitted in this request.
     const privacyLocked = !orgSettings.allow_privacy_customisation;
     const sendDetailsLocked = !orgSettings.allow_send_details_customisation;
+    // Documentos, certificaciones y proyectos siguen el mismo patrón de bloqueo
+    const trustLocked = !orgSettings.allow_trust_customisation;
 
     // Finishes sanitizedData (applying any locked-group overrides) and performs the
     // insert/update. Shared by both the locked and unlocked paths below so the save
@@ -2182,6 +2210,15 @@ app.post('/api/cards/:slug', requireAuth, apiLimiter, csrfProtection, [
       }
       if (sendDetailsLocked) {
         sanitizedData.sendDetails = existingData?.sendDetails || DEFAULT_SEND_DETAILS;
+      }
+      if (trustLocked) {
+        sanitizedData.documents = existingData?.documents || [];
+        sanitizedData.certifications = existingData?.certifications || [];
+        sanitizedData.projects = existingData?.projects || [];
+      }
+      // Solo el admin (owner) activa o desactiva una tarjeta; para los demás se conserva lo guardado
+      if (req.user.role !== 'owner') {
+        sanitizedData.disabled = existingData?.disabled === true;
       }
 
       // Check if card exists to get short code, or generate new one
@@ -2247,8 +2284,8 @@ app.post('/api/cards/:slug', requireAuth, apiLimiter, csrfProtection, [
       });
     };
 
-    if (privacyLocked || sendDetailsLocked) {
-      // Need the existing card's data to preserve locked group(s)
+    {
+      // Siempre se lee la tarjeta guardada: sirve para conservar los grupos bloqueados y el estado "desactivada"
       db.get("SELECT data FROM cards WHERE slug = ? AND user_id = ?", [slug, finalTargetUserId], (err, existingCard) => {
         if (err) return next(err);
 
@@ -2263,8 +2300,6 @@ app.post('/api/cards/:slug', requireAuth, apiLimiter, csrfProtection, [
 
         saveCard(existingData);
       });
-    } else {
-      saveCard(null);
     }
     });
   };
@@ -2395,6 +2430,7 @@ const getOrganizationSettings = (organisationId, callback) => {
     if (settings.allow_links_customisation === undefined) settings.allow_links_customisation = true;
     if (settings.allow_privacy_customisation === undefined) settings.allow_privacy_customisation = true;
     if (settings.allow_send_details_customisation === undefined) settings.allow_send_details_customisation = true;
+    if (settings.allow_trust_customisation === undefined) settings.allow_trust_customisation = true;
     
     callback(null, settings);
   });
@@ -2412,7 +2448,7 @@ app.get('/api/settings', apiLimiter, (req, res, next) => {
     SELECT os.key, os.value 
     FROM organisation_settings os
     JOIN organisations o ON os.organisation_id = o.id
-    WHERE o.slug = ? AND os.key IN ('theme_colors', 'theme_variant', 'default_organisation', 'allow_theme_customisation', 'allow_image_customisation', 'allow_links_customisation', 'allow_privacy_customisation', 'allow_send_details_customisation')
+    WHERE o.slug = ? AND os.key IN ('theme_colors', 'theme_variant', 'default_organisation', 'allow_theme_customisation', 'allow_image_customisation', 'allow_links_customisation', 'allow_privacy_customisation', 'allow_send_details_customisation', 'allow_trust_customisation')
   `, [orgSlug], (err, rows) => {
     if (err) {
       return next(err);
@@ -2448,7 +2484,7 @@ app.get('/api/settings', apiLimiter, (req, res, next) => {
       settings.default_organisation = 'My Organisation';
     }
     // Customisation locks default to allowed, matching getOrganizationSettings
-    ['allow_theme_customisation', 'allow_image_customisation', 'allow_links_customisation', 'allow_privacy_customisation', 'allow_send_details_customisation'].forEach(key => {
+    ['allow_theme_customisation', 'allow_image_customisation', 'allow_links_customisation', 'allow_privacy_customisation', 'allow_send_details_customisation', 'allow_trust_customisation'].forEach(key => {
       if (settings[key] === undefined) settings[key] = true;
     });
     
@@ -2516,6 +2552,9 @@ app.get('/api/admin/settings', requireAuth, requireRole('owner'), apiLimiter, (r
     if (settings.allow_send_details_customisation === undefined) {
       settings.allow_send_details_customisation = true;
     }
+    if (settings.allow_trust_customisation === undefined) {
+      settings.allow_trust_customisation = true;
+    }
     
     log('GET /api/admin/settings - Returning settings', {
       organisationId: req.user.organisationId,
@@ -2566,7 +2605,12 @@ app.post('/api/admin/settings', requireAuth, requireRole('owner'), apiLimiter, c
   body('allow_image_customisation').optional().isBoolean().withMessage('allow_image_customisation must be a boolean'),
   body('allow_links_customisation').optional().isBoolean().withMessage('allow_links_customisation must be a boolean'),
   body('allow_privacy_customisation').optional().isBoolean().withMessage('allow_privacy_customisation must be a boolean'),
-  body('allow_send_details_customisation').optional().isBoolean().withMessage('allow_send_details_customisation must be a boolean')
+  body('allow_send_details_customisation').optional().isBoolean().withMessage('allow_send_details_customisation must be a boolean'),
+  body('allow_trust_customisation').optional().isBoolean().withMessage('allow_trust_customisation must be a boolean'),
+  // Datos generales de la organización (se muestran cuando una tarjeta está desactivada)
+  body('org_phone').optional().trim().isLength({ max: 50 }).matches(/^[0-9+()\-\s.]*$/).withMessage('Invalid organisation phone'),
+  body('org_email').optional({ values: 'falsy' }).trim().isLength({ max: 200 }).isEmail().withMessage('Invalid organisation email'),
+  body('org_website').optional({ values: 'falsy' }).trim().isLength({ max: 300 }).isURL({ protocols: ['http', 'https'], require_protocol: true }).withMessage('Invalid organisation website')
 ], handleValidationErrors, (req, res, next) => {
   // Ensure user is authenticated and has organization
   if (!req.user.organisationId) {
@@ -2581,7 +2625,11 @@ app.post('/api/admin/settings', requireAuth, requireRole('owner'), apiLimiter, c
     allow_image_customisation,
     allow_links_customisation,
     allow_privacy_customisation,
-    allow_send_details_customisation
+    allow_send_details_customisation,
+    allow_trust_customisation,
+    org_phone,
+    org_email,
+    org_website
   } = req.body;
   
   log('POST /api/admin/settings - Received settings update', {
@@ -2687,6 +2735,19 @@ app.post('/api/admin/settings', requireAuth, requireRole('owner'), apiLimiter, c
   saveToggle('allow_links_customisation', allow_links_customisation);
   saveToggle('allow_privacy_customisation', allow_privacy_customisation);
   saveToggle('allow_send_details_customisation', allow_send_details_customisation);
+  saveToggle('allow_trust_customisation', allow_trust_customisation);
+
+  // Datos generales de la organización (texto simple; vacío = borrar)
+  [['org_phone', org_phone, 50], ['org_email', org_email, 200], ['org_website', org_website, 300]].forEach(([key, value, max]) => {
+    if (typeof value !== 'string') return;
+    promises.push(new Promise((resolve, reject) => {
+      db.run(
+        "INSERT INTO organisation_settings (organisation_id, key, value, updated_at) VALUES (?, ?, ?, CURRENT_TIMESTAMP) ON CONFLICT(organisation_id, key) DO UPDATE SET value = excluded.value, updated_at = CURRENT_TIMESTAMP",
+        [req.user.organisationId, key, value.trim().substring(0, max)],
+        (err) => (err ? reject(err) : resolve())
+      );
+    }));
+  });
   
   // Wait for all database operations to complete before sending response
   Promise.all(promises)
@@ -3758,6 +3819,7 @@ app.get('/manifest/:slug.json', publicReadLimiter, [
     if (row && row.data) {
       try {
         const parsed = JSON.parse(row.data);
+        if (parsed.disabled === true) throw new Error('disabled'); // tarjeta desactivada: nombre genérico
         const first = (parsed.personal?.firstName || '').trim();
         const last = (parsed.personal?.lastName || '').trim();
         const full = `${first} ${last}`.trim();
@@ -4012,6 +4074,12 @@ app.post('/api/qr/:identifier', publicReadLimiter, [
 });
 
 // Error handling middleware (must be last)
+// Mejoras para vendedores: contactos, estadísticas, tarjeta desactivada y PDF (ver vendedor.js)
+vendedorApi = registerVendedorRoutes(app, {
+  db, t, log, rateLimit, requireAuth, requireRole, apiLimiter, uploadLimiter, csrfProtection,
+  handleValidationErrors, multer, UPLOADS_DIR, validateFilePath, JWT_SECRET, APP_URL
+});
+
 app.use(errorHandler);
 
 // Helper function to inject meta tags for social media sharing
@@ -4061,6 +4129,12 @@ async function injectMetaTags(html, cardIdentifier, displayIdentifier) {
   try {
     const cardData = JSON.parse(cardRow.data);
     const privacy = cardData.privacy || {};
+
+    // Tarjeta desactivada: no se publica nada del vendedor
+    if (cardData.disabled === true) {
+      html = html.replace(/<title>.*?<\/title>/i, '');
+      return html.replace('</head>', `<title>${t('Contact no longer available')}</title><meta name="robots" content="noindex, nofollow"></head>`);
+    }
 
     // Privacy Leak Fix: "Block Robots" mode completely hides user identity
     if (privacy.blockRobots) {
