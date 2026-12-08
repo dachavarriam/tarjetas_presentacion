@@ -41,6 +41,7 @@ COPY --from=build /app/src/active-branch.json ./active-branch.json
 COPY package*.json ./
 RUN npm install --production
 COPY server.js .
+COPY src/i18n/ ./src/i18n/
 COPY matrix-url.js .
 COPY short-code.js .
 COPY email-validation.js .

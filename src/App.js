@@ -22,6 +22,22 @@ import { arrayMove } from '@dnd-kit/sortable';
 const API_ENDPOINT = '/api';
 const APP_VERSION = require('../package.json').version; // Automatically read from package.json
 const GITHUB_URL = 'https://github.com/MrCrin/swiish';
+// i18n liviano (diccionario por texto en inglés): ver src/i18n/index.js
+const { t, LOCALE } = require('./i18n');
+
+// Crédito discreto a Swiish (reemplaza al logo; conserva el aviso de marca que exige TRADEMARKS.md)
+function Credito({ className = '' }) {
+  return (
+    <a
+      href={GITHUB_URL}
+      target="_blank"
+      rel="noopener noreferrer"
+      className={`text-xs text-text-muted dark:text-text-muted-dark opacity-70 hover:opacity-100 hover:underline ${className}`}
+    >
+      {t('Powered by Swiish')}
+    </a>
+  );
+}
 
 // Try to read branch info from active-branch.json (generated at build time)
 let GIT_BRANCH = null;
@@ -34,7 +50,13 @@ try {
 }
 const swiishTheme = require('./theme/swiish');
 const minimalTheme = require('./theme/minimal');
-const THEME_FILES = { swiish: swiishTheme, minimal: minimalTheme };
+const tasTheme = require('./theme/tas');
+// "Variante de diseño" = qué archivo de tema se usa (swiish | minimal | tas).
+// Es independiente de los "colores personalizados" (theme_colors), que se guardan aparte.
+const THEME_FILES = { swiish: swiishTheme, minimal: minimalTheme, tas: tasTheme };
+const DEFAULT_THEME_VARIANT = 'tas';
+// Valores antiguos o desconocidos ('custom', 'default', vacío) caen en la variante por defecto
+const normalizeThemeVariant = (variant) => (THEME_FILES[variant] ? variant : DEFAULT_THEME_VARIANT);
 
 const LINKEDIN_ICON_PATH = 'M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433c-1.144 0-2.063-.926-2.063-2.065 0-1.138.92-2.063 2.063-2.063 1.14 0 2.064.925 2.064 2.063 0 1.139-.925 2.065-2.064 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z';
 
@@ -67,6 +89,11 @@ const THEME_PRESETS = {
     { name: "emerald", gradient: "from-emerald-500 to-teal-500", button: "bg-emerald-600 hover:bg-emerald-700", link: "text-emerald-600 bg-emerald-50 border-emerald-100 hover:bg-emerald-100", text: "text-emerald-600" },
     { name: "slate", gradient: "from-slate-700 to-slate-900", button: "bg-slate-800 hover:bg-slate-900", link: "text-slate-700 bg-border-subtle border-slate-200 hover:bg-slate-200", text: "text-slate-800" }
   ],
+  tas: [
+    { name: "rojo-tas", colorType: "custom", baseColor: null, hexBase: "#C33E34", hexSecondary: "#A5332B" },
+    { name: "grafito", colorType: "custom", baseColor: null, hexBase: "#27272A", hexSecondary: "#52525B" },
+    { name: "azul", gradient: "from-blue-600 to-cyan-600", button: "bg-blue-600 hover:bg-blue-700", link: "text-blue-600 bg-blue-50 border-blue-100 hover:bg-blue-100", text: "text-blue-600" }
+  ],
   minimal: [
     { name: "mono-dark", gradient: "from-neutral-900 to-neutral-700", button: "bg-neutral-900 hover:bg-neutral-800", link: "text-neutral-900 bg-neutral-100 border-neutral-200 hover:bg-neutral-200", text: "text-neutral-900" },
     { name: "mono-mid", gradient: "from-neutral-700 to-neutral-500", button: "bg-neutral-700 hover:bg-neutral-600", link: "text-neutral-700 bg-neutral-50 border-neutral-200 hover:bg-neutral-100", text: "text-neutral-700" },
@@ -78,7 +105,7 @@ const THEME_PRESETS = {
 // This function sets all CSS custom properties from the selected theme file
 const applyThemeCssVars = (variant) => {
   const root = document.documentElement;
-  const theme = THEME_FILES[variant] || swiishTheme;
+  const theme = THEME_FILES[normalizeThemeVariant(variant)];
   const colors = theme.colors || {};
   
   // Helper to convert camelCase to kebab-case
@@ -103,6 +130,12 @@ const applyThemeCssVars = (variant) => {
   root.style.setProperty('--texture-main-blend-dark', textures.blendDark || 'overlay');
   root.style.setProperty('--texture-main-opacity-light', textures.opacityLight ?? 0.08);
   root.style.setProperty('--texture-main-opacity-dark', textures.opacityDark ?? 0.1);
+};
+
+// Clase del <body> según la variante de diseño (para los overrides de index.css)
+const applyThemeBodyClass = (variant) => {
+  Object.keys(THEME_FILES).concat('custom').forEach((v) => document.body.classList.remove(`theme-${v}`));
+  document.body.classList.add(`theme-${normalizeThemeVariant(variant)}`);
 };
 
 // --- QR PAYLOAD STORAGE KEYS ---
@@ -252,12 +285,12 @@ function LinkGlyph({ link, className = "w-5 h-5" }) {
 // --- DATA TEMPLATE ---
 const getDefaultTemplate = (settings) => ({
   personal: {
-    firstName: "New",
-    lastName: "User",
-    title: "Role Title",
-    company: settings?.default_organisation || "My Organisation",
-    bio: "Welcome to the team.",
-    location: "London, UK"
+    firstName: t('New'),
+    lastName: t('User'),
+    title: t('Role Title'),
+    company: settings?.default_organisation || t('My Organisation'),
+    bio: t('Welcome to the team.'),
+    location: t('London, UK')
   },
   contact: {
     email: "",
@@ -400,7 +433,7 @@ const extractBaseColorFromGradient = (gradient) => {
 };
 
 // Modal Component
-function Modal({ isOpen, onClose, type = 'info', title, message, onConfirm, confirmText = 'OK', cancelText = 'Cancel', inputLabel, inputPlaceholder, inputValue, onInputChange }) {
+function Modal({ isOpen, onClose, type = 'info', title, message, onConfirm, confirmText = t('OK'), cancelText = t('Cancel'), inputLabel, inputPlaceholder, inputValue, onInputChange }) {
   if (!isOpen) return null;
 
   const typeStyles = {
@@ -609,12 +642,12 @@ function VersionBadge() {
   
   // Build the tooltip
   const tooltip = (!isOutdated && !isAhead && !showBranch)
-    ? "You are on the latest release"
+    ? t('You are on the latest release')
     : (isAhead || showBranch)
-      ? "You are on an unreleased development version - things may break"
+      ? t('You are on an unreleased development version - things may break')
       : isOutdated
-        ? "Update available on GitHub"
-        : "View on GitHub";
+        ? t('Update available on GitHub')
+        : t('View on GitHub');
 
   return (
     <div className="fixed bottom-4 left-4 z-50">
@@ -640,9 +673,7 @@ function VersionBadge() {
         target="_blank"
         rel="noopener noreferrer"
         className="ml-2 text-xs text-text-secondary dark:text-text-secondary-dark hover:underline"
-      >
-        Donate
-      </a>
+      >{t('Donate')}</a>
     </div>
   );
 }
@@ -672,7 +703,7 @@ export default function App() {
   const [csrfStatus, setCsrfStatus] = useState('idle');
   const csrfRequestRef = useRef(null);
   const [error, setError] = useState('');
-  const [modal, setModal] = useState({ isOpen: false, type: 'info', title: '', message: '', onConfirm: null, onClose: null, confirmText: 'OK', cancelText: 'Cancel' });
+  const [modal, setModal] = useState({ isOpen: false, type: 'info', title: '', message: '', onConfirm: null, onClose: null, confirmText: t('OK'), cancelText: t('Cancel') });
   const [createCardModal, setCreateCardModal] = useState({ isOpen: false, slug: '', userId: null });
   const [targetUserIdForNewCard, setTargetUserIdForNewCard] = useState(null);
   const editInProgressRef = useRef(false);
@@ -790,11 +821,9 @@ export default function App() {
       <div className="sticky top-0 left-0 right-0 z-50 bg-amber-100 dark:bg-amber-900 border-b-2 border-amber-400 dark:border-amber-700 px-4 py-3 text-center">
         <div className="flex items-center justify-center gap-3">
           <span className="text-2xl">🛠️</span>
-          <span className="font-semibold text-amber-900 dark:text-amber-100">
-            Demo Mode
-          </span>
+          <span className="font-semibold text-amber-900 dark:text-amber-100">{t('Demo Mode')}</span>
           <span className="text-sm text-amber-700 dark:text-amber-300">
-            All changes reset every {demoResetInterval} minutes
+            {t('All changes reset every {minutes} minutes', { minutes: demoResetInterval })}
           </span>
         </div>
       </div>
@@ -803,10 +832,10 @@ export default function App() {
 
   // Helper functions to show modals
   const showAlert = (message, type = 'info', title = '', onClose = null) => {
-    setModal({ isOpen: true, type, title, message, onConfirm: null, onClose, confirmText: 'OK', cancelText: 'Cancel' });
+    setModal({ isOpen: true, type, title, message, onConfirm: null, onClose, confirmText: t('OK'), cancelText: t('Cancel') });
   };
 
-  const showConfirm = (message, onConfirm, title = 'Confirm', confirmText = 'Confirm', cancelText = 'Cancel') => {
+  const showConfirm = (message, onConfirm, title = t('Confirm'), confirmText = t('Confirm'), cancelText = t('Cancel')) => {
     setModal({ isOpen: true, type: 'confirm', title, message, onConfirm, onClose: null, confirmText, cancelText });
   };
 
@@ -819,25 +848,10 @@ export default function App() {
     }
   };
 
-const THEME_PRESETS = {
-  swiish: [
-    { name: "indigo", gradient: "from-indigo-600 to-purple-600", button: "bg-indigo-600 hover:bg-indigo-700", link: "text-indigo-600 bg-indigo-50 border-indigo-100 hover:bg-indigo-100", text: "text-indigo-600" },
-    { name: "blue", gradient: "from-blue-600 to-cyan-600", button: "bg-blue-600 hover:bg-blue-700", link: "text-blue-600 bg-blue-50 border-blue-100 hover:bg-blue-100", text: "text-blue-600" },
-    { name: "rose", gradient: "from-rose-500 to-orange-500", button: "bg-rose-600 hover:bg-rose-700", link: "text-rose-600 bg-rose-50 border-rose-100 hover:bg-rose-100", text: "text-rose-600" },
-    { name: "emerald", gradient: "from-emerald-500 to-teal-500", button: "bg-emerald-600 hover:bg-emerald-700", link: "text-emerald-600 bg-emerald-50 border-emerald-100 hover:bg-emerald-100", text: "text-emerald-600" },
-    { name: "slate", gradient: "from-slate-700 to-slate-900", button: "bg-slate-800 hover:bg-slate-900", link: "text-slate-700 bg-border-subtle border-slate-200 hover:bg-slate-200", text: "text-slate-800" }
-  ],
-  minimal: [
-    { name: "mono-dark", gradient: "from-neutral-900 to-neutral-700", button: "bg-neutral-900 hover:bg-neutral-800", link: "text-neutral-900 bg-neutral-100 border-neutral-200 hover:bg-neutral-200", text: "text-neutral-900" },
-    { name: "mono-mid", gradient: "from-neutral-700 to-neutral-500", button: "bg-neutral-700 hover:bg-neutral-600", link: "text-neutral-700 bg-neutral-50 border-neutral-200 hover:bg-neutral-100", text: "text-neutral-700" },
-    { name: "mono-light", gradient: "from-neutral-300 to-neutral-200", button: "bg-neutral-200 hover:bg-neutral-300 text-neutral-900", link: "text-neutral-700 bg-white border-neutral-200 hover:bg-neutral-100", text: "text-neutral-700" }
-  ]
-};
-
 const [settings, setSettings] = useState({
-  default_organisation: 'My Organisation',
-  theme_variant: 'swiish',
-  theme_colors: THEME_PRESETS.swiish
+  default_organisation: t('My Organisation'),
+  theme_variant: DEFAULT_THEME_VARIANT,
+  theme_colors: THEME_PRESETS[DEFAULT_THEME_VARIANT]
   });
 
   // Share an in-flight request so concurrent callers cannot race CSRF cookies.
@@ -972,12 +986,12 @@ const [settings, setSettings] = useState({
         } else {
           // Setup not complete, show wizard
           setView('setup-wizard');
-          document.title = "Initial Setup";
+          document.title = t('Initial Setup');
         }
       }).catch(() => {
         // If check fails, show wizard anyway
         setView('setup-wizard');
-        document.title = "Initial Setup";
+        document.title = t('Initial Setup');
       });
       return;
     } else if (path === '/login') {
@@ -994,27 +1008,27 @@ const [settings, setSettings] = useState({
         } else {
           // Not authenticated, show login page
           setView('admin-login');
-          document.title = "Admin Login";
+          document.title = t('Admin Login');
         }
       }).catch(() => {
         // Not authenticated, show login page
         setView('admin-login');
-        document.title = "Admin Login";
+        document.title = t('Admin Login');
       });
     } else if (path === '/forgot-password') {
       // Request a password reset email. No session is required.
       fetchCsrfToken();
       setView('admin-forgot-password');
-      document.title = "Forgot Password";
+      document.title = t('Forgot Password');
     } else if (path.startsWith('/reset-password/')) {
       // Reset form, reached from the link in the password reset email.
       fetchCsrfToken();
       setView('admin-reset-password');
-      document.title = "Reset Password";
+      document.title = t('Reset Password');
     } else if (path.startsWith('/verify-email/')) {
       // Verification landing page, reached from the link in the verification email.
       setView('admin-verify-email');
-      document.title = "Verify Email";
+      document.title = t('Verify Email');
     } else if (path === '/account') {
       setView('account-settings');
       fetchCsrfToken();
@@ -1061,7 +1075,7 @@ const [settings, setSettings] = useState({
             if (authResult.isAuthenticated) {
               // Demo mode: always show dashboard for demo user (owner role)
               setView('admin-dashboard');
-              document.title = "Admin Dashboard";
+              document.title = t('Admin Dashboard');
             } else {
               // This shouldn't happen in demo mode, but fallback to login just in case
               navigate('/login', { replace: true });
@@ -1078,11 +1092,11 @@ const [settings, setSettings] = useState({
         if (status === null) {
           // If check failed (server not running, network error, etc.), default to setup wizard
           navigate('/setup', { replace: true });
-          document.title = "Initial Setup";
+          document.title = t('Initial Setup');
         } else if (!status.setupComplete || status.userCount === 0) {
           // Setup not complete or no users exist, show setup wizard
           navigate('/setup', { replace: true });
-          document.title = "Initial Setup";
+          document.title = t('Initial Setup');
         } else {
           // Setup complete, check authentication
           if (path === '/' || path === '/admin') {
@@ -1107,7 +1121,7 @@ const [settings, setSettings] = useState({
                 // Owner - show dashboard
                 setView('admin-dashboard');
               }
-          document.title = "Admin Dashboard";
+          document.title = t('Admin Dashboard');
             } else {
               // Not authenticated, redirect to login (explicit redirect)
               navigate('/login', { replace: true });
@@ -1121,7 +1135,7 @@ const [settings, setSettings] = useState({
         // If promise rejects, default to setup wizard
         console.error('Setup status check failed:', e);
         navigate('/setup', { replace: true });
-        document.title = "Initial Setup";
+        document.title = t('Initial Setup');
       });
     }
   }, [location.pathname, navigate]);
@@ -1203,17 +1217,17 @@ const [settings, setSettings] = useState({
           privacy: json.privacy || defaultTemplate.privacy
         });
         setView('public-card');
-        document.title = json.personal?.name ? `${json.personal.name} - Swiish Card` : "Swiish Card";
+        document.title = json.personal?.name ? `${json.personal.name} - ${t('Business card')}` : t('Business card');
       } else {
-        setError('Card not found');
+        setError(t('Card not found'));
         setView('404');
-        document.title = "Card Not Found";
+        document.title = t('Card Not Found');
       }
     } catch (e) {
       console.error('Error fetching public card:', e);
-      setError('Connection failed');
+      setError(t('Connection failed'));
       setView('404');
-      document.title = "Error Loading Card";
+      document.title = t('Error Loading Card');
     } finally {
       setIsPublicLoading(false);
     }
@@ -1244,17 +1258,17 @@ const [settings, setSettings] = useState({
         setData(mergedData);
         setView('public-card');
         const name = `${cardData.personal?.firstName || ''} ${cardData.personal?.lastName || ''}`.trim();
-        document.title = name || 'Card';
+        document.title = name || t('Card');
       } else {
         setView('404');
-        setError('Card not found');
-        document.title = 'Card Not Found';
+        setError(t('Card not found'));
+        document.title = t('Card Not Found');
       }
     } catch (e) {
       console.error('[FRONTEND] Error fetching card by short code:', e);
       setView('404');
-      setError('Failed to load card');
-      document.title = 'Card Not Found';
+      setError(t('Failed to load card'));
+      document.title = t('Card Not Found');
     } finally {
       setIsPublicLoading(false);
     }
@@ -1282,17 +1296,17 @@ const [settings, setSettings] = useState({
         setData(mergedData);
         setView('public-card');
         const name = `${cardData.personal?.firstName || ''} ${cardData.personal?.lastName || ''}`.trim();
-        document.title = name || 'Card';
+        document.title = name || t('Card');
       } else {
         setView('404');
-        setError('Card not found');
-        document.title = 'Card Not Found';
+        setError(t('Card not found'));
+        document.title = t('Card Not Found');
       }
     } catch (e) {
       console.error('[FRONTEND] Error fetching card by org and slug:', e);
       setView('404');
-      setError('Failed to load card');
-      document.title = 'Card Not Found';
+      setError(t('Failed to load card'));
+      document.title = t('Card Not Found');
     } finally {
       setIsPublicLoading(false);
     }
@@ -1379,13 +1393,12 @@ const [settings, setSettings] = useState({
         const settingsData = await res.json();
       const merged = {
         ...settingsData,
-        theme_variant: settingsData.theme_variant || 'swiish',
+        theme_variant: normalizeThemeVariant(settingsData.theme_variant),
         theme_colors: initializeColorDataForSettings(settingsData.theme_colors || [])
       };
       setSettings(merged);
       applyThemeCssVars(merged.theme_variant);
-      document.body.classList.remove('theme-swiish', 'theme-minimal', 'theme-custom');
-      document.body.classList.add(`theme-${merged.theme_variant}`);
+      applyThemeBodyClass(merged.theme_variant);
       }
     } catch (e) {
       console.error('Failed to fetch settings:', e);
@@ -1398,16 +1411,16 @@ const [settings, setSettings] = useState({
       const res = await fetch(url);
       if (res.ok) {
         const settingsData = await res.json();
-        const mergedVariant = settingsData.theme_variant || 'swiish';
+        const mergedVariant = normalizeThemeVariant(settingsData.theme_variant);
         
         // Match admin pattern: create new object from API response
         // This ensures React sees it as a new object and triggers re-renders
         const merged = {
-          default_organisation: settingsData.default_organisation || 'My Organisation',
+          default_organisation: settingsData.default_organisation || t('My Organisation'),
           theme_variant: mergedVariant,
           theme_colors: (settingsData.theme_colors && Array.isArray(settingsData.theme_colors)) 
             ? initializeColorDataForSettings(settingsData.theme_colors)
-            : THEME_PRESETS.swiish,
+            : THEME_PRESETS[DEFAULT_THEME_VARIANT],
           // Customisation locks: members need these so the editor only offers edits the server will keep
           allow_theme_customisation: settingsData.allow_theme_customisation !== false,
           allow_image_customisation: settingsData.allow_image_customisation !== false,
@@ -1419,8 +1432,7 @@ const [settings, setSettings] = useState({
         // Set state and apply theme immediately (same pattern as fetchSettings)
         setSettings(merged);
         applyThemeCssVars(mergedVariant);
-        document.body.classList.remove('theme-swiish', 'theme-minimal', 'theme-custom');
-        document.body.classList.add(`theme-${mergedVariant}`);
+        applyThemeBodyClass(mergedVariant);
       }
     } catch (e) {
       console.error('Failed to fetch public settings:', e);
@@ -1507,10 +1519,10 @@ const [settings, setSettings] = useState({
         }
       } else {
         const errorData = await res.json().catch(() => ({}));
-        setError(errorData.error || 'Invalid email or password');
+        setError(errorData.error || t('Invalid email or password'));
       }
     } catch (e) { 
-      setError('Login failed'); 
+      setError(t('Login failed')); 
     }
   };
 
@@ -1557,10 +1569,10 @@ const [settings, setSettings] = useState({
         }
       } else {
         const errorData = await res.json().catch(() => ({}));
-        setError(errorData.error || 'Setup failed');
+        setError(errorData.error || t('Setup failed'));
       }
     } catch (e) {
-      setError('Setup failed. Please try again.');
+      setError(t('Setup failed. Please try again.'));
     } finally {
       setIsSettingUp(false);
     }
@@ -1579,18 +1591,18 @@ const [settings, setSettings] = useState({
   const handleCreateCardConfirm = () => {
     const slug = createCardModal.slug.toLowerCase().trim().replace(/[^a-z0-9-]/g, '');
     if (!slug) {
-      showAlert('Please enter a valid user URL (e.g., "sarah")', 'error', 'Invalid User URL');
+      showAlert(t('Please enter a valid user URL (e.g., "sarah")'), 'error', t('Invalid User URL'));
       return;
     }
     if (slug.length < 1) {
-      showAlert('User URL must be at least 1 character long', 'error', 'Invalid User URL');
+      showAlert(t('User URL must be at least 1 character long'), 'error', t('Invalid User URL'));
       return;
     }
     // Prevent duplicate user URLs for the same user
     // Flatten all cards from grouped structure to check for duplicates
     const allCards = cardList.filter(c => c.slug === slug);
     if (allCards.length > 0) {
-      showAlert(`A card with user URL "${slug}" already exists. Please choose another user URL.`, 'error', 'User URL already exists');
+      showAlert(t('A card with user URL "{slug}" already exists. Please choose another user URL.', { slug }), 'error', t('User URL already exists'));
       return;
     }
     // Store userId for this new card if provided
@@ -1611,12 +1623,12 @@ const [settings, setSettings] = useState({
 
   const handleCreateUser = async () => {
     if (!newUser.email || !newUser.password) {
-      if (showAlert) showAlert('Email and password are required', 'error');
+      if (showAlert) showAlert(t('Email and password are required'), 'error');
       return;
     }
 
     if (newUser.password.length < 8) {
-      if (showAlert) showAlert('Password must be at least 8 characters long', 'error');
+      if (showAlert) showAlert(t('Password must be at least 8 characters long'), 'error');
       return;
     }
 
@@ -1635,7 +1647,7 @@ const [settings, setSettings] = useState({
         checkAuth(); // Refresh card list
       } else {
         // Try to parse error response
-        let errorMessage = 'Failed to create user';
+        let errorMessage = t('Failed to create user');
         try {
           const errorData = await res.json();
           errorMessage = errorData.error || errorData.message || errorMessage;
@@ -1650,14 +1662,14 @@ const [settings, setSettings] = useState({
             status: res.status,
             statusText: res.statusText
           });
-          errorMessage = `Failed to create user: ${res.status} ${res.statusText}`;
+          errorMessage = t('Failed to create user: {status} {statusText}', { status: res.status, statusText: res.statusText });
         }
         if (showAlert) showAlert(errorMessage, 'error');
         // Don't close modal on error - let user fix and retry
       }
     } catch (e) {
       console.error('Error creating user:', e);
-      const errorMessage = e.message || 'Error creating user. Please try again.';
+      const errorMessage = e.message || t('Error creating user. Please try again.');
       if (showAlert) showAlert(errorMessage, 'error');
     } finally {
       setIsSavingUser(false);
@@ -1666,7 +1678,7 @@ const [settings, setSettings] = useState({
 
   const handleSendInvitation = async () => {
     if (!newInvitation.email) {
-      if (showAlert) showAlert('Email is required', 'error');
+      if (showAlert) showAlert(t('Email is required'), 'error');
       return;
     }
 
@@ -1683,10 +1695,10 @@ const [settings, setSettings] = useState({
         setNewInvitation({ email: '', role: 'member' });
       } else {
         const errorData = await res.json().catch(() => ({}));
-        if (showAlert) showAlert(errorData.error || 'Failed to send invitation', 'error');
+        if (showAlert) showAlert(errorData.error || t('Failed to send invitation'), 'error');
       }
     } catch (e) {
-      if (showAlert) showAlert('Error sending invitation', 'error');
+      if (showAlert) showAlert(t('Error sending invitation'), 'error');
     } finally {
       setIsSavingUser(false);
     }
@@ -1699,41 +1711,41 @@ const [settings, setSettings] = useState({
         body: JSON.stringify({ role: newRole })
       });
       if (res.ok) {
-        if (showAlert) showAlert('User role updated successfully', 'success');
+        if (showAlert) showAlert(t('User role updated successfully'), 'success');
         checkAuth(); // Refresh card list
         setEditingUserId(null);
       } else {
         const errorData = await res.json().catch(() => ({}));
-        if (showAlert) showAlert(errorData.error || 'Failed to update role', 'error');
+        if (showAlert) showAlert(errorData.error || t('Failed to update role'), 'error');
       }
     } catch (e) {
-      if (showAlert) showAlert('Error updating role', 'error');
+      if (showAlert) showAlert(t('Error updating role'), 'error');
     }
   };
 
   const handleRemoveUser = async (userId, userEmail) => {
     if (showConfirm) {
       showConfirm(
-        `Are you sure you want to permanently delete ${userEmail}? This will delete the user and all their cards. This action cannot be undone.`,
+        t('Are you sure you want to permanently delete {userEmail}? This will delete the user and all their cards. This action cannot be undone.', { userEmail }),
         async () => {
           try {
             const res = await apiCall(`${API_ENDPOINT}/admin/users/${userId}`, {
               method: 'DELETE'
             });
             if (res.ok) {
-              if (showAlert) showAlert('User deleted successfully', 'success');
+              if (showAlert) showAlert(t('User deleted successfully'), 'success');
               checkAuth(); // Refresh card list
             } else {
               const errorData = await res.json().catch(() => ({}));
-              if (showAlert) showAlert(errorData.error || 'Failed to delete user', 'error');
+              if (showAlert) showAlert(errorData.error || t('Failed to delete user'), 'error');
             }
           } catch (e) {
-            if (showAlert) showAlert('Error deleting user', 'error');
+            if (showAlert) showAlert(t('Error deleting user'), 'error');
           }
         },
-        'Delete User',
-        'Delete',
-        'Cancel'
+        t('Delete User'),
+        t('Delete'),
+        t('Cancel')
       );
     }
   };
@@ -1778,7 +1790,7 @@ const [settings, setSettings] = useState({
           navigate(`/people/edit/${slug}`);
         }
       } else {
-        let errorMsg = 'Failed to load card';
+        let errorMsg = t('Failed to load card');
         try {
           const errData = await res.json();
           errorMsg = errData.error || errorMsg;
@@ -1792,7 +1804,7 @@ const [settings, setSettings] = useState({
 
   const handleDelete = async (slug, userId) => {
     showConfirm(
-      `Are you sure you want to delete ${slug}?`,
+      t('Are you sure you want to delete {slug}?', { slug }),
       async () => {
         const validUserId = userId && typeof userId === 'string' && userId.trim() ? userId : null;
         const isOtherUser = validUserId !== null && validUserId !== currentUserId;
@@ -1803,16 +1815,16 @@ const [settings, setSettings] = useState({
           method: 'DELETE'
         });
         if (res.ok) {
-          showAlert('Card deleted successfully', 'success', '', () => {
+          showAlert(t('Card deleted successfully'), 'success', '', () => {
             fetchCardList();
           });
         } else {
-          showAlert('Failed to delete card', 'error');
+          showAlert(t('Failed to delete card'), 'error');
         }
       },
-      'Delete Card',
-      'Delete',
-      'Cancel'
+      t('Delete Card'),
+      t('Delete'),
+      t('Cancel')
     );
   };
 
@@ -1846,7 +1858,7 @@ const [settings, setSettings] = useState({
           fetchCardList();
           setTimeout(() => setIsSuccess(false), 2000);
         } else {
-          showAlert('Save failed', 'error');
+          showAlert(t('Save failed'), 'error');
         }
       } finally {
         setIsSaving(false);
@@ -1865,11 +1877,11 @@ const [settings, setSettings] = useState({
       );
       if (duplicates.length > 0) {
         showConfirm(
-          `Another card already uses this email address (${email}). Would you like to save anyway?`,
+          t('Another card already uses this email address ({email}). Would you like to save anyway?', { email }),
           performSave,
-          'Email already in use',
-          'Save anyway',
-          'Cancel'
+          t('Email already in use'),
+          t('Save anyway'),
+          t('Cancel')
         );
         return;
       }
@@ -1885,7 +1897,7 @@ const [settings, setSettings] = useState({
     <>
       {view === 'loading' && (
         <>
-          <div className="h-screen flex items-center justify-center text-text-muted-subtle dark:text-text-muted-dark bg-main dark:bg-main-dark bg-main-texture">Loading...</div>
+          <div className="h-screen flex items-center justify-center text-text-muted-subtle dark:text-text-muted-dark bg-main dark:bg-main-dark bg-main-texture">{t('Loading...')}</div>
           <Modal isOpen={modal.isOpen} onClose={closeModal} type={modal.type} title={modal.title} message={modal.message} onConfirm={modal.onConfirm} confirmText={modal.confirmText} cancelText={modal.cancelText} />
         </>
       )}
@@ -1893,7 +1905,7 @@ const [settings, setSettings] = useState({
         <>
           <div className="h-screen flex flex-col items-center justify-center bg-main dark:bg-main-dark bg-main-texture">
             <h1 className="text-4xl font-bold text-text-primary dark:text-text-primary-dark mb-2">404</h1>
-            <p className="text-text-muted dark:text-text-muted-dark">Card not found.</p>
+            <p className="text-text-muted dark:text-text-muted-dark">{t('Card not found.')}</p>
           </div>
           <Modal isOpen={modal.isOpen} onClose={closeModal} type={modal.type} title={modal.title} message={modal.message} onConfirm={modal.onConfirm} confirmText={modal.confirmText} cancelText={modal.cancelText} />
         </>
@@ -1904,24 +1916,24 @@ const [settings, setSettings] = useState({
             <div className="bg-card dark:bg-card-dark max-w-md w-full rounded-page shadow-xl p-8">
               <div className="text-center mb-8">
                 <div className="w-16 h-16 bg-indigo-100 dark:bg-indigo-900/30 rounded-full flex items-center justify-center mx-auto mb-4 text-indigo-600 dark:text-indigo-400"><Settings className="w-8 h-8" /></div>
-                <h1 className="text-2xl font-bold text-text-primary dark:text-text-primary-dark">Initial Setup</h1>
-                <p className="text-sm text-text-muted dark:text-text-muted-dark mt-2">Configure your organisation and create the first admin user</p>
+                <h1 className="text-2xl font-bold text-text-primary dark:text-text-primary-dark">{t('Initial Setup')}</h1>
+                <p className="text-sm text-text-muted dark:text-text-muted-dark mt-2">{t('Configure your organisation and create the first admin user')}</p>
               </div>
               <form onSubmit={handleSetup} className="space-y-4">
                 <div>
-                  <label className="block text-sm font-medium text-text-primary dark:text-text-secondary-dark mb-2">Organisation Name</label>
+                  <label className="block text-sm font-medium text-text-primary dark:text-text-secondary-dark mb-2">{t('Organisation Name')}</label>
                   <input 
                     type="text" 
                     value={setupData.organisationName} 
                     onChange={e => setSetupData({ ...setupData, organisationName: e.target.value })} 
-                    placeholder="My Organization" 
+                    placeholder={t('My Organization')} 
                     className="w-full px-5 py-3 rounded-input border border-border dark:border-border-dark bg-input-bg dark:bg-input-bg-dark text-text-primary dark:text-text-primary-dark focus:outline-none focus:ring-2 focus:ring-focus-ring dark:focus:ring-focus-ring-dark" 
                     required 
                     autoFocus 
                   />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-text-primary dark:text-text-secondary-dark mb-2">Admin Email</label>
+                  <label className="block text-sm font-medium text-text-primary dark:text-text-secondary-dark mb-2">{t('Admin Email')}</label>
                   <input 
                     type="email" 
                     value={setupData.adminEmail} 
@@ -1932,17 +1944,17 @@ const [settings, setSettings] = useState({
                   />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-text-primary dark:text-text-secondary-dark mb-2">Admin Password</label>
+                  <label className="block text-sm font-medium text-text-primary dark:text-text-secondary-dark mb-2">{t('Admin Password')}</label>
                   <input 
                     type="password" 
                     value={setupData.adminPassword} 
                     onChange={e => setSetupData({ ...setupData, adminPassword: e.target.value })} 
-                    placeholder="Minimum 8 characters" 
+                    placeholder={t('Minimum 8 characters')} 
                     className="w-full px-5 py-3 rounded-input border border-border dark:border-border-dark bg-input-bg dark:bg-input-bg-dark text-text-primary dark:text-text-primary-dark focus:outline-none focus:ring-2 focus:ring-focus-ring dark:focus:ring-focus-ring-dark" 
                     required 
                     minLength={8}
                   />
-                  <p className="text-xs text-text-muted dark:text-text-muted-dark mt-1">Password must be at least 8 characters long</p>
+                  <p className="text-xs text-text-muted dark:text-text-muted-dark mt-1">{t('Password must be at least 8 characters long')}</p>
                 </div>
                 {error && <div className="flex items-center gap-2 text-error-text dark:text-error-text-dark text-sm">{error}</div>}
                 <button 
@@ -1957,13 +1969,12 @@ const [settings, setSettings] = useState({
                   ) : (
                     <Save className="w-4 h-4" />
                   )}
-                  {isSettingUp ? 'Setting up...' : 'Complete Setup'}
+                  {isSettingUp ? t('Setting up...') : t('Complete Setup')}
                 </button>
               </form>
               <div className="text-center mt-auto pt-8 pb-0 group relative z-10" style={{ boxSizing: 'content-box' }}>
                 <div className="flex justify-center">
-                  <img src="/graphics/Swiish_Logo.svg" alt="Swiish" className="h-4 w-auto dark:hidden swiish-logo" />
-                  <img src="/graphics/Swiish_Logo_DarkBg.svg" alt="Swiish" className="h-4 w-auto hidden dark:block swiish-logo" />
+                  <Credito />
                 </div>
               </div>
             </div>
@@ -1978,27 +1989,24 @@ const [settings, setSettings] = useState({
             <div className="bg-card dark:bg-card-dark max-w-sm w-full rounded-page shadow-xl p-8">
               <div className="text-center mb-8">
                 <div className="w-16 h-16 bg-indigo-100 dark:bg-indigo-900/30 rounded-full flex items-center justify-center mx-auto mb-4 text-indigo-600 dark:text-indigo-400"><Lock className="w-8 h-8" /></div>
-                <h1 className="text-2xl font-bold text-text-primary dark:text-text-primary-dark">Login</h1>
+                <h1 className="text-2xl font-bold text-text-primary dark:text-text-primary-dark">{t('Login')}</h1>
               </div>
               <form onSubmit={handleLogin} className="space-y-4">
-                <input type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="Email" className="w-full px-5 py-3 rounded-input border border-border dark:border-border-dark bg-input-bg dark:bg-input-bg-dark text-text-primary dark:text-text-primary-dark focus:outline-none focus:ring-2 focus:ring-focus-ring dark:focus:ring-focus-ring-dark" autoFocus />
-                <input type="password" value={password} onChange={e => setPassword(e.target.value)} placeholder="Password" className="w-full px-5 py-3 rounded-input border border-border dark:border-border-dark bg-input-bg dark:bg-input-bg-dark text-text-primary dark:text-text-primary-dark focus:outline-none focus:ring-2 focus:ring-focus-ring dark:focus:ring-focus-ring-dark" />
+                <input type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder={t('Email')} className="w-full px-5 py-3 rounded-input border border-border dark:border-border-dark bg-input-bg dark:bg-input-bg-dark text-text-primary dark:text-text-primary-dark focus:outline-none focus:ring-2 focus:ring-focus-ring dark:focus:ring-focus-ring-dark" autoFocus />
+                <input type="password" value={password} onChange={e => setPassword(e.target.value)} placeholder={t('Password')} className="w-full px-5 py-3 rounded-input border border-border dark:border-border-dark bg-input-bg dark:bg-input-bg-dark text-text-primary dark:text-text-primary-dark focus:outline-none focus:ring-2 focus:ring-focus-ring dark:focus:ring-focus-ring-dark" />
                 {error && <div className="flex items-center gap-2 text-error-text dark:text-error-text-dark text-sm">{error}</div>}
-                <button type="submit" className="w-full py-3.5 rounded-full bg-confirm dark:bg-confirm-dark text-confirm-text dark:text-confirm-text-dark font-bold hover:bg-confirm-hover dark:hover:bg-confirm-hover-dark transition-colors">Login</button>
+                <button type="submit" className="w-full py-3.5 rounded-full bg-confirm dark:bg-confirm-dark text-confirm-text dark:text-confirm-text-dark font-bold hover:bg-confirm-hover dark:hover:bg-confirm-hover-dark transition-colors">{t('Login')}</button>
               </form>
               <div className="text-center mt-4">
                 <button
                   type="button"
                   onClick={() => navigate('/forgot-password')}
                   className="text-sm text-text-secondary dark:text-text-secondary-dark hover:text-text-primary dark:hover:text-text-primary-dark underline"
-                >
-                  Forgot password?
-                </button>
+                >{t('Forgot password?')}</button>
               </div>
             <div className="text-center mt-8 group relative z-10">
               <div className="flex justify-center">
-                <img src="/graphics/Swiish_Logo.svg" alt="Swiish" className="h-4 w-auto dark:hidden swiish-logo" />
-                <img src="/graphics/Swiish_Logo_DarkBg.svg" alt="Swiish" className="h-4 w-auto hidden dark:block swiish-logo" />
+                <Credito />
               </div>
             </div>
             </div>
@@ -2039,28 +2047,26 @@ const [settings, setSettings] = useState({
             {/* UPDATED HEADER: flex-wrap + gap adjustments for mobile */}
             <div className="flex flex-wrap justify-between items-center mb-8 gap-4 relative z-10">
                <div>
-                 <h1 className="text-2xl md:text-3xl font-bold text-text-primary dark:text-text-primary-dark">People</h1>
-                 <p className="text-sm md:text-base text-text-muted dark:text-text-muted-dark">Manage your people</p>
+                 <h1 className="text-2xl md:text-3xl font-bold text-text-primary dark:text-text-primary-dark">{t('People')}</h1>
+                 <p className="text-sm md:text-base text-text-muted dark:text-text-muted-dark">{t('Manage your people')}</p>
                </div>
                <div className="flex flex-wrap gap-2 md:gap-3 w-full md:w-auto">
                  <button onClick={toggleDarkMode} className="px-3 py-2 md:px-4 md:py-3 rounded-full font-medium text-text-muted dark:text-text-muted-dark bg-card dark:bg-card-dark border border-border dark:border-border-dark hover:bg-surface dark:hover:bg-surface-dark transition-colors whitespace-nowrap flex items-center gap-2 text-sm md:text-base">
                    {darkMode ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
                  </button>
-                 <button onClick={handleLogout} className="px-3 py-2 md:px-4 md:py-3 rounded-full font-medium text-text-muted dark:text-text-muted-dark bg-card dark:bg-card-dark border border-border dark:border-border-dark hover:bg-surface dark:hover:bg-surface-dark transition-colors whitespace-nowrap text-sm md:text-base">Logout</button>
-                 <button onClick={() => navigate('/account')} className="px-3 py-2 md:px-4 md:py-3 rounded-full font-medium text-text-secondary dark:text-text-secondary-dark bg-card dark:bg-card-dark border border-border dark:border-border-dark hover:bg-surface dark:hover:bg-surface-dark transition-colors whitespace-nowrap text-sm md:text-base">Account</button>
+                 <button onClick={handleLogout} className="px-3 py-2 md:px-4 md:py-3 rounded-full font-medium text-text-muted dark:text-text-muted-dark bg-card dark:bg-card-dark border border-border dark:border-border-dark hover:bg-surface dark:hover:bg-surface-dark transition-colors whitespace-nowrap text-sm md:text-base">{t('Logout')}</button>
+                 <button onClick={() => navigate('/account')} className="px-3 py-2 md:px-4 md:py-3 rounded-full font-medium text-text-secondary dark:text-text-secondary-dark bg-card dark:bg-card-dark border border-border dark:border-border-dark hover:bg-surface dark:hover:bg-surface-dark transition-colors whitespace-nowrap text-sm md:text-base">{t('Account')}</button>
                  {userRole === 'owner' && (
                    <button onClick={() => navigate('/settings')} className="px-3 py-2 md:px-4 md:py-3 rounded-full font-medium text-text-secondary dark:text-text-secondary-dark bg-card dark:bg-card-dark border border-border dark:border-border-dark hover:bg-surface dark:hover:bg-surface-dark transition-colors whitespace-nowrap flex items-center gap-2 text-sm md:text-base">
-                     <Settings className="w-4 h-4" /> <span className="hidden sm:inline">Organisation</span><span className="sm:hidden">Org</span>
+                     <Settings className="w-4 h-4" /> <span className="hidden sm:inline">{t('Organisation')}</span><span className="sm:hidden">{t('Org')}</span>
                    </button>
                  )}
                  {userRole === 'owner' && (
                    <button onClick={() => navigate('/users')} className="px-3 py-2 md:px-4 md:py-3 rounded-full font-medium text-text-secondary dark:text-text-secondary-dark bg-card dark:bg-card-dark border border-border dark:border-border-dark hover:bg-surface dark:hover:bg-surface-dark transition-colors whitespace-nowrap flex items-center gap-2 text-sm md:text-base">
-                     <Users className="w-4 h-4" /> Users
-                   </button>
+                     <Users className="w-4 h-4" />{' '}{t('Users')}</button>
                  )}
                  <button onClick={handleCreateNew} className="bg-action dark:bg-action-dark text-white px-4 py-2 md:px-6 md:py-3 rounded-full font-bold flex items-center gap-2 hover:bg-action-hover dark:hover:bg-action-hover-dark transition-all whitespace-nowrap text-sm md:text-base">
-                   <Plus className="w-4 h-4 md:w-5 md:h-5" /> New Person
-                 </button>
+                   <Plus className="w-4 h-4 md:w-5 md:h-5" />{' '}{t('New Person')}</button>
                </div>
             </div>
             <div className="columns-1 md:columns-2 lg:columns-3 gap-6">
@@ -2082,11 +2088,11 @@ const [settings, setSettings] = useState({
                                 ? 'bg-indigo-100 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-300' 
                                 : 'bg-surface dark:bg-surface-dark text-text-primary dark:text-text-secondary-dark'
                             }`}>
-                              {user.userRole === 'owner' ? 'Owner' : 'Member'}
+                              {user.userRole === 'owner' ? t('Owner') : t('Member')}
                             </span>
                             {user.userCreatedAt && (
                               <span className="text-text-muted dark:text-text-muted-dark text-[10px]">
-                                {new Date(user.userCreatedAt).toLocaleDateString()}
+                                {new Date(user.userCreatedAt).toLocaleDateString(LOCALE)}
                               </span>
                             )}
                           </div>
@@ -2099,15 +2105,13 @@ const [settings, setSettings] = useState({
                                     onChange={(e) => handleUpdateRole(user.userId, e.target.value)}
                                     className="flex-1 px-2 py-1 text-[10px] rounded border border-border dark:border-border-dark bg-input-bg dark:bg-input-bg-dark text-text-primary dark:text-text-primary-dark"
                                   >
-                                    <option value="member">Member</option>
-                                    <option value="owner">Owner</option>
+                                    <option value="member">{t('Member')}</option>
+                                    <option value="owner">{t('Owner')}</option>
                                   </select>
                                   <button
                                     onClick={() => setEditingUserId(null)}
                                     className="px-2 py-1 text-[10px] bg-surface dark:bg-surface-dark text-text-primary dark:text-text-secondary-dark rounded hover:bg-surface dark:hover:bg-surface-dark"
-                                  >
-                                    Cancel
-                                  </button>
+                                  >{t('Cancel')}</button>
                                 </div>
                               ) : (
                                 <>
@@ -2115,22 +2119,18 @@ const [settings, setSettings] = useState({
                                     onClick={() => setEditingUserId(user.userId)}
                                     className="flex-1 px-2 py-1 text-[10px] bg-surface dark:bg-surface-dark text-text-primary dark:text-text-secondary-dark rounded hover:bg-surface dark:hover:bg-surface-dark flex items-center justify-center gap-1"
                                   >
-                                    <Edit3 className="w-3 h-3" /> Role
-                                  </button>
+                                    <Edit3 className="w-3 h-3" />{' '}{t('Role')}</button>
                                   <button
                                     onClick={() => handleRemoveUser(user.userId, user.userEmail)}
                                     className="flex-1 px-2 py-1 text-[10px] bg-error-bg dark:bg-error-bg-dark text-error dark:text-error-text-dark rounded hover:bg-error-bg dark:hover:bg-error-bg-dark flex items-center justify-center gap-1"
                                   >
-                                    <Trash2 className="w-3 h-3" /> Remove
-                                  </button>
+                                    <Trash2 className="w-3 h-3" />{' '}{t('Remove')}</button>
                                 </>
                               )}
                             </div>
                           )}
                           {user.userId === currentUserId && (
-                            <div className="text-[10px] text-text-muted dark:text-text-muted-dark italic mt-2 pt-2 border-t border-border dark:border-border-dark">
-                              Cannot modify yourself
-                            </div>
+                            <div className="text-[10px] text-text-muted dark:text-text-muted-dark italic mt-2 pt-2 border-t border-border dark:border-border-dark">{t('Cannot modify yourself')}</div>
                           )}
                         </div>
                       </div>
@@ -2145,7 +2145,7 @@ const [settings, setSettings] = useState({
                               <div className="w-full h-full flex flex-col">
                                 <div className="flex-1 flex flex-row items-start gap-3 mb-3 relative">
                                   <div className="w-20 h-20 rounded-full bg-surface dark:bg-surface-dark overflow-hidden border-thick border-border-subtle dark:border-border-dark flex-shrink-0">
-                                    {card.avatar ? <img src={card.avatar} className="w-full h-full object-cover" alt="avatar" /> : <User className="w-full h-full p-5 text-text-muted-subtle dark:text-text-muted-dark" />}
+                                    {card.avatar ? <img src={card.avatar} className="w-full h-full object-cover" alt={t('avatar')} /> : <User className="w-full h-full p-5 text-text-muted-subtle dark:text-text-muted-dark" />}
                                   </div>
                                    <button onClick={(e) => { e.stopPropagation(); handleDelete(card.slug, card.userId); }} className="absolute top-0 right-0 p-2 text-text-muted-subtle dark:text-text-muted-dark hover:text-error-text dark:hover:text-error-text-dark hover:bg-error-bg dark:hover:bg-error-bg-dark rounded-full transition-colors">
                                     <Trash2 className="w-4 h-4" />
@@ -2155,17 +2155,17 @@ const [settings, setSettings] = useState({
                                     {card.title && <p className="text-text-muted dark:text-text-muted-dark text-xs mb-1 truncate">{card.title}</p>}
                                     <div className="space-y-0.5">
                                       {card.shortCode && (
-                                        <div className="text-[10px] text-text-muted-subtle dark:text-text-muted-dark font-mono truncate" title="Short Code URL">
-                                          <span className="text-text-muted-subtle dark:text-text-muted-dark">Short:</span> /{card.shortCode}
+                                        <div className="text-[10px] text-text-muted-subtle dark:text-text-muted-dark font-mono truncate" title={t('Short Code URL')}>
+                                          <span className="text-text-muted-subtle dark:text-text-muted-dark">{t('Short:')}</span> /{card.shortCode}
                                         </div>
                                       )}
                                       {card.orgSlug && card.slug ? (
-                                        <div className="text-[10px] text-text-muted-subtle dark:text-text-muted-dark font-mono truncate" title="Org-scoped URL">
-                                          <span className="text-text-muted-subtle dark:text-text-muted-dark">URL:</span> /{card.orgSlug}/{card.slug}
+                                        <div className="text-[10px] text-text-muted-subtle dark:text-text-muted-dark font-mono truncate" title={t('Org-scoped URL')}>
+                                          <span className="text-text-muted-subtle dark:text-text-muted-dark">{t('URL:')}</span> /{card.orgSlug}/{card.slug}
                                         </div>
                                       ) : card.slug ? (
-                                        <div className="text-[10px] text-text-muted-subtle dark:text-text-muted-dark font-mono truncate" title="Legacy URL">
-                                          <span className="text-text-muted-subtle dark:text-text-muted-dark">URL:</span> /{card.slug}
+                                        <div className="text-[10px] text-text-muted-subtle dark:text-text-muted-dark font-mono truncate" title={t('Legacy URL')}>
+                                          <span className="text-text-muted-subtle dark:text-text-muted-dark">{t('URL:')}</span> /{card.slug}
                                         </div>
                                       ) : null}
                                     </div>
@@ -2178,23 +2178,22 @@ const [settings, setSettings] = useState({
                                     rel="noreferrer" 
                                     className="flex-1 py-2 text-xs font-medium text-confirm-text dark:text-confirm-text-dark bg-confirm dark:bg-confirm-dark rounded-button hover:bg-confirm-hover dark:hover:bg-confirm-hover-dark flex items-center justify-center gap-1"
                                   >
-                                    <ExternalLink className="w-3 h-3"/> View
-                                  </a>
-                                   <button onClick={() => handleEdit(card.slug, card.userId)} className="flex-1 py-2 text-xs font-medium text-confirm-text dark:text-confirm-text-dark bg-confirm dark:bg-confirm-dark rounded-button hover:bg-confirm-hover dark:hover:bg-confirm-hover-dark flex items-center justify-center gap-1"><Edit3 className="w-3 h-3"/> Edit</button>
+                                    <ExternalLink className="w-3 h-3"/>{' '}{t('View')}</a>
+                                   <button onClick={() => handleEdit(card.slug, card.userId)} className="flex-1 py-2 text-xs font-medium text-confirm-text dark:text-confirm-text-dark bg-confirm dark:bg-confirm-dark rounded-button hover:bg-confirm-hover dark:hover:bg-confirm-hover-dark flex items-center justify-center gap-1"><Edit3 className="w-3 h-3"/>{' '}{t('Edit')}</button>
                                 </div>
                               </div>
                             </div>
                           ))}
                           {/* Create Card button at bottom of card list */}
                           <div className="bg-surface dark:bg-surface-dark/30 rounded-t-badge rounded-b-container border-thick border-dashed border-border dark:border-border-dark p-[15px] flex items-center justify-center">
-                            <button onClick={() => setCreateCardModal({ isOpen: true, slug: '', userId: user.userId || user.userEmail })} className="px-4 py-2 text-sm font-medium text-white bg-action dark:bg-action-dark rounded-button hover:bg-action-hover dark:hover:bg-action-hover-dark flex items-center justify-center gap-2"><Plus className="w-4 h-4"/> Create Card</button>
+                            <button onClick={() => setCreateCardModal({ isOpen: true, slug: '', userId: user.userId || user.userEmail })} className="px-4 py-2 text-sm font-medium text-white bg-action dark:bg-action-dark rounded-button hover:bg-action-hover dark:hover:bg-action-hover-dark flex items-center justify-center gap-2"><Plus className="w-4 h-4"/>{' '}{t('Create Card')}</button>
                           </div>
                         </>
                       ) : (
                         /* No cards - show Create Card button in place */
                         <div className="bg-surface dark:bg-surface-dark/50 rounded-t-badge rounded-b-container p-5 border border-border dark:border-border-dark" style={{ aspectRatio: '1.586 / 1' }}>
                           <div className="w-full h-full bg-surface dark:bg-surface-dark/30 rounded-t-badge rounded-b-badge border-thick border-dashed border-border dark:border-border-dark flex flex-col items-center justify-center">
-                            <button onClick={() => setCreateCardModal({ isOpen: true, slug: '', userId: user.userId || user.userEmail })} className="px-4 py-3 text-sm font-medium text-white bg-action dark:bg-action-dark rounded-button hover:bg-action-hover dark:hover:bg-action-hover-dark flex items-center justify-center gap-2"><Plus className="w-4 h-4"/> Create Card</button>
+                            <button onClick={() => setCreateCardModal({ isOpen: true, slug: '', userId: user.userId || user.userEmail })} className="px-4 py-3 text-sm font-medium text-white bg-action dark:bg-action-dark rounded-button hover:bg-action-hover dark:hover:bg-action-hover-dark flex items-center justify-center gap-2"><Plus className="w-4 h-4"/>{' '}{t('Create Card')}</button>
                           </div>
                         </div>
                       )}
@@ -2203,24 +2202,21 @@ const [settings, setSettings] = useState({
                 );
               })}
               {cardList.length === 0 && (
-                 <div className="col-span-full py-20 text-center text-text-muted-subtle dark:text-text-muted-dark bg-card dark:bg-card-dark rounded-card border-thick border-dashed border-border dark:border-border-dark">
-                   No people yet. Click "New Person" to start.
-                 </div>
+                 <div className="col-span-full py-20 text-center text-text-muted-subtle dark:text-text-muted-dark bg-card dark:bg-card-dark rounded-card border-thick border-dashed border-border dark:border-border-dark">{t('No people yet. Click "New Person" to start.')}</div>
               )}
           </div>
           </div>
           </div>
           <div className="fixed bottom-4 right-4 z-10 text-center group">
             <div className="flex justify-center">
-              <img src="/graphics/Swiish_Logo.svg" alt="Swiish" className="h-4 w-auto dark:hidden swiish-logo" />
-              <img src="/graphics/Swiish_Logo_DarkBg.svg" alt="Swiish" className="h-4 w-auto hidden dark:block swiish-logo" />
+              <Credito />
             </div>
           </div>
           {/* Modals */}
           {actionSelectionModal.isOpen && (
             <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
               <div className="bg-card dark:bg-card-dark rounded-card shadow-xl max-w-md w-full p-6">
-                <h3 className="text-lg font-bold text-text-primary dark:text-text-primary-dark mb-4">What would you like to do?</h3>
+                <h3 className="text-lg font-bold text-text-primary dark:text-text-primary-dark mb-4">{t('What would you like to do?')}</h3>
                 <div className="space-y-3">
                   <button
                     onClick={() => {
@@ -2229,8 +2225,7 @@ const [settings, setSettings] = useState({
                     }}
                     className="w-full px-4 py-3 bg-action dark:bg-action-dark text-white rounded-button font-medium hover:bg-action-hover dark:hover:bg-action-hover-dark flex items-center justify-center gap-2"
                   >
-                    <Users className="w-4 h-4" /> Invite User
-                  </button>
+                    <Users className="w-4 h-4" />{' '}{t('Invite User')}</button>
                   <button
                     onClick={() => {
                       setActionSelectionModal({ isOpen: false });
@@ -2238,15 +2233,12 @@ const [settings, setSettings] = useState({
                     }}
                     className="w-full px-4 py-3 bg-confirm dark:bg-confirm-dark text-confirm-text dark:text-confirm-text-dark rounded-button font-medium hover:bg-confirm-hover dark:hover:bg-confirm-hover-dark flex items-center justify-center gap-2"
                   >
-                    <User className="w-4 h-4" /> Create User
-                  </button>
+                    <User className="w-4 h-4" />{' '}{t('Create User')}</button>
                 </div>
                 <button
                   onClick={() => setActionSelectionModal({ isOpen: false })}
                   className="w-full mt-4 px-4 py-2 bg-surface dark:bg-surface-dark text-text-primary dark:text-text-secondary-dark rounded-button font-medium hover:bg-surface dark:hover:bg-surface-dark"
-                >
-                  Cancel
-                </button>
+                >{t('Cancel')}</button>
               </div>
             </div>
           )}
@@ -2254,10 +2246,10 @@ const [settings, setSettings] = useState({
           {showInviteModal && (
             <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
               <div className="bg-card dark:bg-card-dark rounded-card shadow-xl max-w-md w-full p-6">
-                <h3 className="text-lg font-bold text-text-primary dark:text-text-primary-dark mb-4">Invite User</h3>
+                <h3 className="text-lg font-bold text-text-primary dark:text-text-primary-dark mb-4">{t('Invite User')}</h3>
                 <div className="space-y-4">
                   <div>
-                    <label className="text-sm font-medium text-text-primary dark:text-text-secondary-dark mb-2 block">Email</label>
+                    <label className="text-sm font-medium text-text-primary dark:text-text-secondary-dark mb-2 block">{t('Email')}</label>
                     <input
                       type="email"
                       value={newInvitation.email}
@@ -2265,17 +2257,17 @@ const [settings, setSettings] = useState({
                       className="w-full px-4 py-2.5 rounded-input border border-border dark:border-border-dark bg-input-bg dark:bg-input-bg-dark text-text-primary dark:text-text-primary-dark focus:outline-none focus:ring-2 focus:ring-2 focus:ring-focus-ring dark:focus:ring-focus-ring-dark focus:border-action dark:focus:border-action-dark"
                       placeholder="user@example.com"
                     />
-                    <p className="text-xs text-text-muted dark:text-text-muted-dark mt-1">An invitation email will be sent to this address</p>
+                    <p className="text-xs text-text-muted dark:text-text-muted-dark mt-1">{t('An invitation email will be sent to this address')}</p>
                   </div>
                   <div>
-                    <label className="text-sm font-medium text-text-primary dark:text-text-secondary-dark mb-2 block">Role</label>
+                    <label className="text-sm font-medium text-text-primary dark:text-text-secondary-dark mb-2 block">{t('Role')}</label>
                     <select
                       value={newInvitation.role}
                       onChange={(e) => setNewInvitation({ ...newInvitation, role: e.target.value })}
                       className="w-full px-4 py-2.5 rounded-input border border-border dark:border-border-dark bg-input-bg dark:bg-input-bg-dark text-text-primary dark:text-text-primary-dark focus:outline-none focus:ring-2 focus:ring-2 focus:ring-focus-ring dark:focus:ring-focus-ring-dark focus:border-action dark:focus:border-action-dark"
                     >
-                      <option value="member">Member</option>
-                      <option value="owner">Owner</option>
+                      <option value="member">{t('Member')}</option>
+                      <option value="owner">{t('Owner')}</option>
                     </select>
                   </div>
                 </div>
@@ -2286,15 +2278,13 @@ const [settings, setSettings] = useState({
                       setNewInvitation({ email: '', role: 'member' });
                     }}
                     className="flex-1 px-4 py-2.5 bg-surface dark:bg-surface-dark text-text-primary dark:text-text-secondary-dark rounded-button font-medium hover:bg-surface dark:hover:bg-surface-dark"
-                  >
-                    Cancel
-                  </button>
+                  >{t('Cancel')}</button>
                   <button
                     onClick={handleSendInvitation}
                     disabled={isSavingUser}
                     className="flex-1 px-4 py-2.5 bg-action dark:bg-action-dark text-white rounded-button font-bold hover:bg-action-hover dark:hover:bg-action-hover-dark disabled:opacity-50"
                   >
-                    {isSavingUser ? 'Sending...' : 'Send Invitation'}
+                    {isSavingUser ? t('Sending...') : t('Send Invitation')}
                   </button>
                 </div>
               </div>
@@ -2304,10 +2294,10 @@ const [settings, setSettings] = useState({
           {showCreateUserModal && (
             <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
               <div className="bg-card dark:bg-card-dark rounded-card shadow-xl max-w-md w-full p-6">
-                <h3 className="text-lg font-bold text-text-primary dark:text-text-primary-dark mb-4">Create New User</h3>
+                <h3 className="text-lg font-bold text-text-primary dark:text-text-primary-dark mb-4">{t('Create New User')}</h3>
                 <div className="space-y-4">
                   <div>
-                    <label className="text-sm font-medium text-text-primary dark:text-text-secondary-dark mb-2 block">Email</label>
+                    <label className="text-sm font-medium text-text-primary dark:text-text-secondary-dark mb-2 block">{t('Email')}</label>
                     <input
                       type="email"
                       value={newUser.email}
@@ -2317,24 +2307,24 @@ const [settings, setSettings] = useState({
                     />
                   </div>
                   <div>
-                    <label className="text-sm font-medium text-text-primary dark:text-text-secondary-dark mb-2 block">Password</label>
+                    <label className="text-sm font-medium text-text-primary dark:text-text-secondary-dark mb-2 block">{t('Password')}</label>
                     <input
                       type="password"
                       value={newUser.password}
                       onChange={(e) => setNewUser({ ...newUser, password: e.target.value })}
                       className="w-full px-4 py-2.5 rounded-input border border-border dark:border-border-dark bg-input-bg dark:bg-input-bg-dark text-text-primary dark:text-text-primary-dark focus:outline-none focus:ring-2 focus:ring-2 focus:ring-focus-ring dark:focus:ring-focus-ring-dark focus:border-action dark:focus:border-action-dark"
-                      placeholder="Minimum 8 characters"
+                      placeholder={t('Minimum 8 characters')}
                     />
                   </div>
                   <div>
-                    <label className="text-sm font-medium text-text-primary dark:text-text-secondary-dark mb-2 block">Role</label>
+                    <label className="text-sm font-medium text-text-primary dark:text-text-secondary-dark mb-2 block">{t('Role')}</label>
                     <select
                       value={newUser.role}
                       onChange={(e) => setNewUser({ ...newUser, role: e.target.value })}
                       className="w-full px-4 py-2.5 rounded-input border border-border dark:border-border-dark bg-input-bg dark:bg-input-bg-dark text-text-primary dark:text-text-primary-dark focus:outline-none focus:ring-2 focus:ring-2 focus:ring-focus-ring dark:focus:ring-focus-ring-dark focus:border-action dark:focus:border-action-dark"
                     >
-                      <option value="member">Member</option>
-                      <option value="owner">Owner</option>
+                      <option value="member">{t('Member')}</option>
+                      <option value="owner">{t('Owner')}</option>
                     </select>
                   </div>
                 </div>
@@ -2345,15 +2335,13 @@ const [settings, setSettings] = useState({
                       setNewUser({ email: '', password: '', role: 'member' });
                     }}
                     className="flex-1 px-4 py-2.5 bg-surface dark:bg-surface-dark text-text-primary dark:text-text-secondary-dark rounded-button font-medium hover:bg-surface dark:hover:bg-surface-dark"
-                  >
-                    Cancel
-                  </button>
+                  >{t('Cancel')}</button>
                   <button
                     onClick={handleCreateUser}
                     disabled={isSavingUser}
                     className="flex-1 px-4 py-2.5 bg-confirm dark:bg-confirm-dark text-confirm-text dark:text-confirm-text-dark rounded-button font-bold hover:bg-confirm-hover dark:hover:bg-confirm-hover-dark disabled:opacity-50"
                   >
-                    {isSavingUser ? 'Creating...' : 'Create User'}
+                    {isSavingUser ? t('Creating...') : t('Create User')}
                   </button>
                 </div>
               </div>
@@ -2365,15 +2353,15 @@ const [settings, setSettings] = useState({
             isOpen={createCardModal.isOpen}
             onClose={handleCreateCardCancel}
             type="info"
-            title="Create New Card"
-            message="Enter a user URL for the new card (e.g., 'sarah'):"
-            inputLabel="User URL"
+            title={t('Create New Card')}
+            message={t('Enter a user URL for the new card (e.g., \'sarah\'):')}
+            inputLabel={t('User URL')}
             inputPlaceholder="sarah"
             inputValue={createCardModal.slug}
             onInputChange={(value) => setCreateCardModal(prev => ({ ...prev, slug: value }))}
             onConfirm={handleCreateCardConfirm}
-            confirmText="Create"
-            cancelText="Cancel"
+            confirmText={t('Create')}
+            cancelText={t('Cancel')}
           />
         </>
       )}
@@ -2384,41 +2372,36 @@ const [settings, setSettings] = useState({
               <div className="w-16 h-16 bg-indigo-100 dark:bg-indigo-900/30 rounded-full flex items-center justify-center mx-auto mb-4">
                 <User className="w-8 h-8 text-indigo-600 dark:text-indigo-400" />
               </div>
-              <h2 className="text-xl font-bold text-text-primary dark:text-text-primary-dark mb-2">You don't have a card yet</h2>
-              <p className="text-text-secondary dark:text-text-muted-dark mb-6">Create your first card to get started.</p>
+              <h2 className="text-xl font-bold text-text-primary dark:text-text-primary-dark mb-2">{t('You don\'t have a card yet')}</h2>
+              <p className="text-text-secondary dark:text-text-muted-dark mb-6">{t('Create your first card to get started.')}</p>
               <button
                 onClick={() => setCreateCardModal({ isOpen: true, slug: '' })}
                 className="w-full px-4 py-3 bg-action dark:bg-action-dark text-white rounded-button font-bold hover:bg-action-hover dark:hover:bg-action-hover-dark flex items-center justify-center gap-2"
               >
-                <Plus className="w-4 h-4" /> Create Card
-              </button>
+                <Plus className="w-4 h-4" />{' '}{t('Create Card')}</button>
               <button
                 onClick={() => navigate('/account')}
                 className="w-full mt-3 px-4 py-2 bg-surface dark:bg-surface-dark text-text-primary dark:text-text-secondary-dark rounded-button font-medium hover:bg-surface dark:hover:bg-surface-dark"
-              >
-                Account Settings
-              </button>
+              >{t('Account Settings')}</button>
               <button
                 onClick={handleLogout}
                 className="w-full mt-3 px-4 py-2 bg-surface dark:bg-surface-dark text-text-primary dark:text-text-secondary-dark rounded-button font-medium hover:bg-surface dark:hover:bg-surface-dark"
-              >
-                Logout
-              </button>
+              >{t('Logout')}</button>
             </div>
           </div>
           <Modal 
             isOpen={createCardModal.isOpen} 
             onClose={handleCreateCardCancel} 
             type="info" 
-            title="Create New Card" 
-            message="Enter a user URL for the new card (e.g., 'sarah'):"
-            inputLabel="User URL"
+            title={t('Create New Card')} 
+            message={t('Enter a user URL for the new card (e.g., \'sarah\'):')}
+            inputLabel={t('User URL')}
             inputPlaceholder="sarah"
             inputValue={createCardModal.slug}
             onInputChange={(value) => setCreateCardModal(prev => ({ ...prev, slug: value }))}
             onConfirm={handleCreateCardConfirm}
-            confirmText="Create"
-            cancelText="Cancel"
+            confirmText={t('Create')}
+            cancelText={t('Cancel')}
           />
           <Modal isOpen={modal.isOpen} onClose={closeModal} type={modal.type} title={modal.title} message={modal.message} onConfirm={modal.onConfirm} confirmText={modal.confirmText} cancelText={modal.cancelText} />
         </>
@@ -2552,9 +2535,8 @@ function PublicCardRoute({ view, isPublicLoading, error, data, settings, darkMod
   // Apply app theme variant class to body for CSS overrides (swiish|minimal|custom)
   // This ensures the theme is applied to public cards the same way as admin views
   useEffect(() => {
-    const variant = settings?.theme_variant || 'swiish';
-    document.body.classList.remove('theme-swiish', 'theme-minimal', 'theme-custom');
-    document.body.classList.add(`theme-${variant}`);
+    const variant = normalizeThemeVariant(settings?.theme_variant);
+    applyThemeBodyClass(variant);
     applyThemeCssVars(variant);
   }, [settings]);
   
@@ -2597,7 +2579,7 @@ function PublicCardRoute({ view, isPublicLoading, error, data, settings, darkMod
   if (isPublicLoading || ((view === 'loading' || view === 'public-loading') && hasPublicRouteParams)) {
     return (
       <div className="min-h-screen bg-main dark:bg-main-dark bg-main-texture flex justify-center items-center">
-        <div className="text-text-muted-subtle dark:text-text-muted-dark">Loading...</div>
+        <div className="text-text-muted-subtle dark:text-text-muted-dark">{t('Loading...')}</div>
       </div>
     );
   }
@@ -2607,8 +2589,8 @@ function PublicCardRoute({ view, isPublicLoading, error, data, settings, darkMod
     return (
       <div className="min-h-screen bg-main dark:bg-main-dark bg-main-texture flex justify-center items-center">
         <div className="text-center">
-          <h1 className="text-2xl font-bold text-text-primary dark:text-text-primary-dark mb-2">Card Not Found</h1>
-          <p className="text-text-secondary dark:text-text-muted-dark">{error || 'The card you are looking for does not exist.'}</p>
+          <h1 className="text-2xl font-bold text-text-primary dark:text-text-primary-dark mb-2">{t('Card Not Found')}</h1>
+          <p className="text-text-secondary dark:text-text-muted-dark">{error || t('The card you are looking for does not exist.')}</p>
         </div>
       </div>
     );
@@ -2636,7 +2618,7 @@ function PublicCardRoute({ view, isPublicLoading, error, data, settings, darkMod
   // Default: show loading (shouldn't reach here, but safety net)
   return (
     <div className="min-h-screen bg-main dark:bg-main-dark bg-main-texture flex justify_center items-center">
-      <div className="text-text-muted-subtle dark:text-text-muted-dark">Loading...</div>
+      <div className="text-text-muted-subtle dark:text-text-muted-dark">{t('Loading...')}</div>
     </div>
   );
 }
@@ -2672,15 +2654,15 @@ function CardDisplay({ data, settings, darkMode, toggleDarkMode, showAlert }) {
 
   const whatsappLink = ownerPhoneDigits && ownerPhoneDigits.length >= 8
     ? `https://wa.me/${ownerPhoneDigits}?text=${encodeURIComponent(
-        'Hi, we met via your Swiish card. My name is ... and my number/email is ...'
+        t('Hi, we met via your Swiish card. My name is ... and my number/email is ...')
       )}`
     : null;
 
   const emailLink = ownerEmail
     ? `mailto:${ownerEmail}?subject=${encodeURIComponent(
-        'My details from Swiish'
+        t('My details from Swiish')
       )}&body=${encodeURIComponent(
-        'Hi, we met via your Swiish card.\nMy name is ...\nMy phone number is ...\nMy email address is ...'
+        t('Hi, we met via your Swiish card.\nMy name is ...\nMy phone number is ...\nMy email address is ...')
       )}`
     : null;
 
@@ -2713,9 +2695,8 @@ function CardDisplay({ data, settings, darkMode, toggleDarkMode, showAlert }) {
   // Apply app theme variant class to body for CSS overrides (swiish|minimal|custom)
   // This ensures the theme is applied when CardDisplay renders (both in editor preview and public view)
   useEffect(() => {
-    const variant = settings?.theme_variant || 'swiish';
-    document.body.classList.remove('theme-swiish', 'theme-minimal', 'theme-custom');
-    document.body.classList.add(`theme-${variant}`);
+    const variant = normalizeThemeVariant(settings?.theme_variant);
+    applyThemeBodyClass(variant);
     applyThemeCssVars(variant);
   }, [settings]);
 
@@ -2886,7 +2867,7 @@ function CardDisplay({ data, settings, darkMode, toggleDarkMode, showAlert }) {
         })
         .catch(err => {
           console.error('Failed to fetch simple QR code:', err);
-          setQrError('Unable to load link-only QR right now. Please try again in a moment.');
+          setQrError(t('Unable to load link-only QR right now. Please try again in a moment.'));
         });
     } else if (qrMode === 'rich' && !qrRichDataUrl) {
       fetch(`${API_ENDPOINT}/qr/${qrIdentifier}`, {
@@ -2914,7 +2895,7 @@ function CardDisplay({ data, settings, darkMode, toggleDarkMode, showAlert }) {
           if (cached) {
             setOfflineQrPayload(cached);
           }
-          setQrError('Unable to load full-details QR right now. Your last saved details are still available offline.');
+          setQrError(t('Unable to load full-details QR right now. Your last saved details are still available offline.'));
         });
     }
   }, [showQR, qrMode, qrSimpleDataUrl, qrRichDataUrl, personal, contact, social, images, theme, data]);
@@ -2969,26 +2950,22 @@ END:VCARD`;
           <div className="w-[90%]">
             <div className="w-full bg-input-bg dark:bg-input-bg-dark p-3 rounded-input border-thick border-border-subtle dark:border-border-dark flex items-center justify-center overflow-hidden">
               {currentQrDataUrl ? (
-                <img src={currentQrDataUrl} className="w-full aspect-square mix-blend-multiply dark:mix-blend-normal" alt="QR code" />
+                <img src={currentQrDataUrl} className="w-full aspect-square mix-blend-multiply dark:mix-blend-normal" alt={t('QR code')} />
               ) : qrMode === 'rich' && offlineQrPayload ? (
                 <div className="w-full aspect-square flex flex-col items-center justify-center text-text-muted-subtle dark:text-text-secondary-dark text-xs space-y-1">
-                  <span>{isOnline ? 'Saved details' : 'Offline mode'}</span>
-                  <span className="text-[10px] opacity-80 px-1">
-                    This code includes your saved Swiish details and a link to your card when scanned with an online device.
-                  </span>
+                  <span>{isOnline ? t('Saved details') : t('Offline mode')}</span>
+                  <span className="text-[10px] opacity-80 px-1">{t('This code includes your saved Swiish details and a link to your card when scanned with an online device.')}</span>
                 </div>
               ) : (!isOnline && qrMode === 'simple' && !qrSimpleDataUrl) ? (
                 <div className="w-full aspect-square flex flex-col items-center justify-center text-text-muted-subtle dark:text-text-secondary-dark text-xs text-center space-y-1">
-                  <span>Link-only QR is available when you&apos;re online.</span>
-                  <span className="text-[10px] opacity-80 px-1">
-                    Switch to \"Full details\" to use your saved offline code.
-                  </span>
+                  <span>{t('Link-only QR is available when you&apos;re online.')}</span>
+                  <span className="text-[10px] opacity-80 px-1">{t('Switch to \\"Full details\\" to use your saved offline code.')}</span>
                 </div>
               ) : (
                 <div className="w-full aspect-square flex items-center justify-center text-text-muted-subtle dark:text-text-muted-dark text-xs text-center">
                   {isOnline
-                    ? (qrError || 'Loading your QR code...')
-                    : 'Connect once to generate and save your QR code for offline use.'}
+                    ? (qrError || t('Loading your QR code...'))
+                    : t('Connect once to generate and save your QR code for offline use.')}
                 </div>
               )}
             </div>
@@ -3009,9 +2986,7 @@ END:VCARD`;
 
           {/* Offline note */}
           {!isOnline && offlineQrPayload && (
-            <p className="text-xs text-text-muted dark:text-text-muted-dark mt-4 px-4">
-              Using last saved QR details (offline). The code includes your contact info and a link to your Swiish card.
-            </p>
+            <p className="text-xs text-text-muted dark:text-text-muted-dark mt-4 px-4">{t('Using last saved QR details (offline). The code includes your contact info and a link to your Swiish card.')}</p>
           )}
         </div>
 
@@ -3027,9 +3002,7 @@ END:VCARD`;
                   ? 'bg-card dark:bg-main-dark text-text-primary dark:text-text-primary-dark shadow-sm'
                   : 'text-text-muted dark:text-text-secondary-dark'
               }`}
-            >
-              Link only
-            </button>
+            >{t('Link only')}</button>
             <button
               type="button"
               onClick={() => setQrMode('rich')}
@@ -3038,19 +3011,16 @@ END:VCARD`;
                   ? 'bg-card dark:bg-main-dark text-text-primary dark:text-text-primary-dark shadow-sm'
                   : 'text-text-muted dark:text-text-secondary-dark'
               }`}
-            >
-              Full details
-            </button>
+            >{t('Full details')}</button>
           </div>
 
           {/* Close button */}
-          <button onClick={() => setShowQR(false)} className="w-full max-w-md mx-auto py-3 bg-surface dark:bg-surface-dark text-text-primary dark:text-text-primary-dark font-bold rounded-input hover:bg-surface dark:hover:bg-surface-dark text-sm transition-colors">Close</button>
+          <button onClick={() => setShowQR(false)} className="w-full max-w-md mx-auto py-3 bg-surface dark:bg-surface-dark text-text-primary dark:text-text-primary-dark font-bold rounded-input hover:bg-surface dark:hover:bg-surface-dark text-sm transition-colors">{t('Close')}</button>
 
-          {/* Swiish logo */}
+          {/* Crédito a Swiish */}
           <div className="bg-card dark:bg-card-dark text-center space-y-2 mt-[24px] mb-[12px]">
             <div className="flex justify-center py-4">
-              <img src="/graphics/Swiish_Logo.svg" alt="Swiish" className="h-4 w-auto dark:hidden swiish-logo" />
-              <img src="/graphics/Swiish_Logo_DarkBg.svg" alt="Swiish" className="h-4 w-auto hidden dark:block swiish-logo" />
+              <Credito />
             </div>
           </div>
         </div>
@@ -3063,7 +3033,7 @@ END:VCARD`;
     <div className={`flex flex-col h-full bg-card dark:bg-card-dark`}>
       <div className="h-44 w-full relative bg-surface dark:bg-surface-dark">
         {images.banner ? (
-          <img src={images.banner} className="w-full h-full object-cover" alt="banner" />
+          <img src={images.banner} className="w-full h-full object-cover" alt={t('banner')} />
         ) : (
           (() => {
             const gradientStyle = getThemeGradient(theme.color, settings);
@@ -3074,7 +3044,7 @@ END:VCARD`;
           <button onClick={toggleDarkMode} className="bg-white/30 dark:bg-black/30 backdrop-blur-md p-2.5 rounded-full text-white hover:bg-white/40 dark:hover:bg-black/40 transition-all border border-white/20 dark:border-white/10 shadow-sm">
             {darkMode ? <Sun className="w-5 h-5" /> : <Moon className="w-5 h-5" />}
           </button>
-          <button onClick={() => setShowQR(true)} className="bg-white/30 dark:bg-black/30 backdrop-blur-md p-2.5 rounded-full text-white hover:bg-white/40 dark:hover:bg-black/40 transition-all border border-white/20 dark:border-white/10 shadow-sm" aria-label="Show QR code" title="Show QR code">
+          <button onClick={() => setShowQR(true)} className="bg-white/30 dark:bg-black/30 backdrop-blur-md p-2.5 rounded-full text-white hover:bg-white/40 dark:hover:bg-black/40 transition-all border border-white/20 dark:border-white/10 shadow-sm" aria-label={t('Show QR code')} title={t('Show QR code')}>
             <Share2 className="w-5 h-5" />
           </button>
           {shouldShowInstallButton && (
@@ -3091,9 +3061,9 @@ END:VCARD`;
                     console.error('Install prompt failed:', e);
                     if (typeof showAlert === 'function') {
                       showAlert(
-                        'Install prompt failed. Please use your browser menu to install: Chrome/Edge (three dots menu > Install app), Firefox (menu > Install), or Safari (Share > Add to Home Screen).',
+                        t('Install prompt failed. Please use your browser menu to install: Chrome/Edge (three dots menu > Install app), Firefox (menu > Install), or Safari (Share > Add to Home Screen).'),
                         'error',
-                        'Install Failed'
+                        t('Install Failed')
                       );
                     }
                   } finally {
@@ -3107,34 +3077,34 @@ END:VCARD`;
                   if (isStandalone) {
                     if (typeof showAlert === 'function') {
                       showAlert(
-                        'This app is already installed on your device.',
+                        t('This app is already installed on your device.'),
                         'info',
-                        'Already Installed'
+                        t('Already Installed')
                       );
                     }
                     setIsPwaInstalled(true);
                   } else {
                     // Provide manual installation instructions
                     const userAgent = navigator.userAgent.toLowerCase();
-                    let instructions = 'To install this app:\n\n';
+                    let instructions = t('To install this app:\n\n');
                     
                     if (userAgent.includes('chrome') || userAgent.includes('edge')) {
-                      instructions += 'Chrome/Edge: Click the three dots menu (⋮) in the address bar, then select "Install app" or "Add to Home Screen".';
+                      instructions += t('Chrome/Edge: Click the three dots menu (⋮) in the address bar, then select "Install app" or "Add to Home Screen".');
                     } else if (userAgent.includes('firefox')) {
-                      instructions += 'Firefox: Click the menu button, then select "Install" or "Add to Home Screen".';
+                      instructions += t('Firefox: Click the menu button, then select "Install" or "Add to Home Screen".');
                     } else if (userAgent.includes('safari')) {
-                      instructions += 'Safari (iOS): Tap the Share button, then "Add to Home Screen".';
+                      instructions += t('Safari (iOS): Tap the Share button, then "Add to Home Screen".');
                     } else {
-                      instructions += 'Open your browser menu and look for "Install app" or "Add to Home Screen" option.';
+                      instructions += t('Open your browser menu and look for "Install app" or "Add to Home Screen" option.');
                     }
                     
-                    instructions += '\n\nNote: The install button may not be available if the app doesn\'t meet PWA requirements (service worker, valid manifest, etc.).';
+                    instructions += t('\n\nNote: The install button may not be available if the app doesn\'t meet PWA requirements (service worker, valid manifest, etc.).');
                     
                     if (typeof showAlert === 'function') {
                       showAlert(
                         instructions,
                         'info',
-                        'Install Swiish'
+                        t('Install Swiish')
                       );
                     } else {
                       // Fallback if showAlert is not available
@@ -3144,27 +3114,25 @@ END:VCARD`;
                 }
               }}
               className="bg-white/30 dark:bg-black/30 backdrop-blur-md p-2.5 rounded-full text-white hover:bg-white/40 dark:hover:bg-black/40 transition-all border border-white/20 dark:border-white/10 shadow-sm"
-              aria-label="Install app for offline access"
-              title="Install app for offline access"
+              aria-label={t('Install app for offline access')}
+              title={t('Install app for offline access')}
             >
               <Download className="w-5 h-5" />
             </button>
           )}
           {!isOnline && offlineQrPayload && (
-            <span className="hidden xs:inline-flex items-center px-3 py-1 rounded-full text-[10px] font-semibold bg-amber-500/80 text-white shadow-sm">
-              Offline QR ready
-            </span>
+            <span className="hidden xs:inline-flex items-center px-3 py-1 rounded-full text-[10px] font-semibold bg-amber-500/80 text-white shadow-sm">{t('Offline QR ready')}</span>
           )}
         </div>
       </div>
 
       <div className="px-6 pb-6 -mt-16 relative flex-1 flex flex-col min-h-0">
         <div className="w-32 h-32 min-h-[8rem] flex-shrink-0 rounded-full border-avatar border-white dark:border-card-dark shadow-xl overflow-hidden bg-card dark:bg-card-dark relative mb-4">
-          {images.avatar ? <img src={images.avatar} className="w-full h-full object-cover" alt="avatar" /> : <div className="w-full h-full bg-surface dark:bg-surface-dark flex items-center justify-center text-text-muted-subtle dark:text-text-muted-dark"><User className="w-12 h-12" /></div>}
+          {images.avatar ? <img src={images.avatar} className="w-full h-full object-cover" alt={t('avatar')} /> : <div className="w-full h-full bg-surface dark:bg-surface-dark flex items-center justify-center text-text-muted-subtle dark:text-text-muted-dark"><User className="w-12 h-12" /></div>}
         </div>
 
         <div className="space-y-1 mb-8">
-          <h1 className="text-3xl font-bold text-text-primary dark:text-text-primary-dark tracking-tight">{sanitizeText(`${personal.firstName || ''} ${personal.lastName || ''}`).trim() || 'Untitled'}</h1>
+          <h1 className="text-3xl font-bold text-text-primary dark:text-text-primary-dark tracking-tight">{sanitizeText(`${personal.firstName || ''} ${personal.lastName || ''}`).trim() || t('Untitled')}</h1>
           {(() => {
             const color = settings?.theme_colors?.find(c => c.name === theme.color);
             const title = sanitizeText(personal.title || '');
@@ -3201,8 +3169,7 @@ END:VCARD`;
                       e.target.style.backgroundColor = color.buttonStyle;
                     }}
                   >
-                    <Save className="w-5 h-5" /> Save Contact
-                  </button>
+                    <Save className="w-5 h-5" />{' '}{t('Save Contact')}</button>
                 );
               }
               return (
@@ -3211,8 +3178,7 @@ END:VCARD`;
                   className="col-span-2 flex items-center justify-center gap-2 py-3.5 rounded-full font-bold text-white shadow-lg transition-transform active:scale-[0.98]"
                   style={{ backgroundColor: getButtonColor(theme.color, settings) }}
                 >
-                  <Save className="w-5 h-5" /> Save Contact
-                </button>
+                  <Save className="w-5 h-5" />{' '}{t('Save Contact')}</button>
               );
             }
             return null;
@@ -3230,8 +3196,7 @@ END:VCARD`;
                   onClick={() => setContactRevealed(true)}
                   className="col-span-2 flex items-center justify-center gap-2 py-3.5 rounded-full font-semibold bg-surface dark:bg-surface-dark text-text-primary dark:text-text-primary-dark hover:bg-surface dark:hover:bg-surface-dark transition-colors border border-border dark:border-border-dark"
                 >
-                  <Eye className="w-5 h-5" /> See my details
-                </button>
+                  <Eye className="w-5 h-5" />{' '}{t('See my details')}</button>
               );
             }
             
@@ -3258,8 +3223,7 @@ END:VCARD`;
                     }}
                     className="flex items-center justify-center gap-2 py-3.5 rounded-full font-semibold bg-surface dark:bg-surface-dark text-text-primary dark:text-text-primary-dark hover:bg-surface dark:hover:bg-surface-dark transition-colors border border-border dark:border-border-dark"
                   >
-                    <Mail className="w-5 h-5" /> Email
-                  </a>
+                    <Mail className="w-5 h-5" />{' '}{t('Email')}</a>
                 )}
                 {hasPhone && (
                   <a
@@ -3274,8 +3238,7 @@ END:VCARD`;
                     }}
                     className="flex items-center justify-center gap-2 py-3.5 rounded-full font-semibold bg-surface dark:bg-surface-dark text-text-primary dark:text-text-primary-dark hover:bg-surface dark:hover:bg-surface-dark transition-colors border border-border dark:border-border-dark"
                   >
-                    <Phone className="w-5 h-5" /> Call
-                  </a>
+                    <Phone className="w-5 h-5" />{' '}{t('Call')}</a>
                 )}
               </>
             );
@@ -3291,7 +3254,7 @@ END:VCARD`;
               className="w-full flex items-center justify-center gap-2 py-3.5 rounded-full font-semibold bg-confirm text-confirm-text dark:bg-confirm-dark dark:text-confirm-text-dark hover:opacity-90 transition-colors shadow-lg active:scale-[0.98]"
             >
               <MessageCircle className="w-5 h-5" />
-              {showSendOptions ? 'Hide send options' : 'Send your details'}
+              {showSendOptions ? t('Hide send options') : t('Send your details')}
             </button>
 
             {showSendOptions && (
@@ -3303,9 +3266,7 @@ END:VCARD`;
                     rel="noreferrer"
                     className="w-full flex items-center justify-center gap-2 py-3 rounded-full font-semibold bg-success dark:bg-success-dark text-white hover:bg-success-hover dark:hover:bg-success-hover-dark transition-colors"
                   >
-                    <MessageCircle className="w-5 h-5" />
-                    WhatsApp me your number
-                  </a>
+                    <MessageCircle className="w-5 h-5" />{t('WhatsApp me your number')}</a>
                 )}
 
                 {showEmailSendOption && (
@@ -3313,9 +3274,7 @@ END:VCARD`;
                     href={emailLink}
                     className="w-full flex items-center justify-center gap-2 py-3 rounded-full font-semibold bg-surface dark:bg-surface-dark text-text-primary dark:text-text-primary-dark hover:bg-surface dark:hover:bg-surface-dark transition-colors border border-border dark:border-border-dark"
                   >
-                    <Mail className="w-5 h-5" />
-                    Email me your details
-                  </a>
+                    <Mail className="w-5 h-5" />{t('Email me your details')}</a>
                 )}
 
                 {showDropCallOption && (
@@ -3323,14 +3282,10 @@ END:VCARD`;
                     href={dropCallLink}
                     className="w-full flex items-center justify-center gap-2 py-3 rounded-full font-semibold bg-surface dark:bg-surface-dark text-text-primary dark:text-text-primary-dark hover:bg-surface dark:hover:bg-surface-dark transition-colors border border-border dark:border-border-dark"
                   >
-                    <Phone className="w-5 h-5" />
-                    Drop call me your number
-                  </a>
+                    <Phone className="w-5 h-5" />{t('Drop call me your number')}</a>
                 )}
 
-                <p className="mt-1 text-[11px] text-text-muted dark:text-text-muted-dark text-center">
-                  Only shared with me, never sold.
-                </p>
+                <p className="mt-1 text-[11px] text-text-muted dark:text-text-muted-dark text-center">{t('Only shared with me, never sold.')}</p>
               </div>
             )}
           </div>
@@ -3409,19 +3364,18 @@ END:VCARD`;
         )}
 
         <div className="grid grid-cols-4 gap-3 mb-8">
-           <SocialIcon url={contact.website} icon={Globe} label="Web" themeColor={themeColor} />
-           <SocialIcon url={social.linkedin} icon={LinkedinIcon} label="LinkedIn" themeColor={themeColor} />
+           <SocialIcon url={contact.website} icon={Globe} label={t('Web')} themeColor={themeColor} />
+           <SocialIcon url={social.linkedin} icon={LinkedinIcon} label={t('LinkedIn')} themeColor={themeColor} />
            <SocialIcon url={social.twitter} icon={TwitterIcon} label="X" themeColor={themeColor} />
-           <SocialIcon url={social.instagram} icon={InstagramIcon} label="Insta" themeColor={themeColor} />
-           <SocialIcon url={social.github} icon={GithubIcon} label="Git" themeColor={themeColor} />
+           <SocialIcon url={social.instagram} icon={InstagramIcon} label={t('Insta')} themeColor={themeColor} />
+           <SocialIcon url={social.github} icon={GithubIcon} label={t('Git')} themeColor={themeColor} />
            <SocialIcon url={social.matrix} icon={MatrixIcon} label="Matrix" themeColor={themeColor} />
         </div>
 
-        {/* Swiish logo */}
+        {/* Crédito a Swiish */}
         <div className="bg-card dark:bg-card-dark pb-4 text-center space-y-2 mt-auto lg:pb-4">
           <div className="flex justify-center">
-            <img src="/graphics/Swiish_Logo.svg" alt="Swiish" className="h-4 w-auto dark:hidden swiish-logo" />
-            <img src="/graphics/Swiish_Logo_DarkBg.svg" alt="Swiish" className="h-4 w-auto hidden dark:block swiish-logo" />
+            <Credito />
           </div>
         </div>
       </div>
@@ -3463,7 +3417,7 @@ function EditorView({ data, setData, onBack, onSave, slug, settings, csrfToken, 
       },
       body: formData
     });
-    if (!res.ok) throw new Error('Upload failed');
+    if (!res.ok) throw new Error(t('Upload failed'));
     const { url } = await res.json();
     return url;
   };
@@ -3477,7 +3431,7 @@ function EditorView({ data, setData, onBack, onSave, slug, settings, csrfToken, 
       const url = await uploadImageFile(file);
       setData(prev => ({ ...prev, images: { ...prev.images, [type]: url } }));
     } catch (error) {
-      if (showAlert) showAlert('Upload failed', 'error');
+      if (showAlert) showAlert(t('Upload failed'), 'error');
     } finally {
       setIsUploading(false);
       e.target.value = '';
@@ -3493,7 +3447,7 @@ function EditorView({ data, setData, onBack, onSave, slug, settings, csrfToken, 
       const url = await uploadImageFile(file, 'link-icon');
       updateLink(id, 'iconUrl', url);
     } catch (error) {
-      if (showAlert) showAlert('Upload failed', 'error');
+      if (showAlert) showAlert(t('Upload failed'), 'error');
     } finally {
       setIsUploading(false);
       e.target.value = '';
@@ -3543,7 +3497,7 @@ function EditorView({ data, setData, onBack, onSave, slug, settings, csrfToken, 
           <div className="flex items-center gap-4">
              {!onLogout && <button onClick={onBack} className="p-2 hover:bg-surface dark:hover:bg-surface-dark rounded-full text-text-muted dark:text-text-muted-dark"><ArrowLeft className="w-5 h-5"/></button>}
              <div>
-               <h1 className="text-xl font-bold text-text-primary dark:text-text-primary-dark">Editing: {slug}</h1>
+               <h1 className="text-xl font-bold text-text-primary dark:text-text-primary-dark">{t('Editing: {name}', { name: slug })}</h1>
              </div>
           </div>
           <div className="flex items-center gap-2">
@@ -3551,17 +3505,13 @@ function EditorView({ data, setData, onBack, onSave, slug, settings, csrfToken, 
               <button
                 onClick={onAccount}
                 className="px-4 py-2 rounded-full text-sm font-medium text-text-muted dark:text-text-muted-dark bg-card dark:bg-card-dark border border-border dark:border-border-dark hover:bg-surface dark:hover:bg-surface-dark transition-colors"
-              >
-                Account
-              </button>
+              >{t('Account')}</button>
             )}
             {onLogout && (
               <button
                 onClick={onLogout}
                 className="px-4 py-2 rounded-full text-sm font-medium text-text-muted dark:text-text-muted-dark bg-card dark:bg-card-dark border border-border dark:border-border-dark hover:bg-surface dark:hover:bg-surface-dark transition-colors"
-              >
-                Logout
-              </button>
+              >{t('Logout')}</button>
             )}
             <button
               onClick={onSave}
@@ -3590,47 +3540,47 @@ function EditorView({ data, setData, onBack, onSave, slug, settings, csrfToken, 
            {activeTab === 'details' && (
              <div className="space-y-6">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <Input label="First Name" value={data.personal.firstName} onChange={v => handleInputChange('personal', 'firstName', v)} />
-                  <Input label="Last Name" value={data.personal.lastName} onChange={v => handleInputChange('personal', 'lastName', v)} />
-                  <Input label="Job Title" value={data.personal.title} onChange={v => handleInputChange('personal', 'title', v)} />
+                  <Input label={t('First Name')} value={data.personal.firstName} onChange={v => handleInputChange('personal', 'firstName', v)} />
+                  <Input label={t('Last Name')} value={data.personal.lastName} onChange={v => handleInputChange('personal', 'lastName', v)} />
+                  <Input label={t('Job Title')} value={data.personal.title} onChange={v => handleInputChange('personal', 'title', v)} />
                   <div className="space-y-1">
-                    <label className="text-sm font-medium text-text-primary dark:text-text-secondary-dark">Organisation</label>
+                    <label className="text-sm font-medium text-text-primary dark:text-text-secondary-dark">{t('Organisation')}</label>
                     <div className="relative">
                       <input 
                         type="text" 
                         value={settings?.default_organisation || data.personal.company || ''} 
                         disabled
                         className="w-full px-4 py-2.5 rounded-input border border-border dark:border-border-dark bg-surface dark:bg-surface-dark text-text-secondary dark:text-text-muted-dark cursor-not-allowed" 
-                        placeholder="Organisation Name"
+                        placeholder={t('Organisation Name')}
                       />
                       <div className="absolute inset-0 flex items-center justify-end pr-3 pointer-events-none">
                         <Lock className="w-4 h-4 text-text-muted-subtle dark:text-text-muted-dark" />
                       </div>
                     </div>
-                    <p className="text-xs text-text-muted dark:text-text-muted-dark mt-1">Organisation name is set by your organisation</p>
+                    <p className="text-xs text-text-muted dark:text-text-muted-dark mt-1">{t('Organisation name is set by your organisation')}</p>
                   </div>
                 </div>
-                <Input label="Location" value={data.personal.location} onChange={v => handleInputChange('personal', 'location', v)} />
-                <TextArea label="Bio" value={data.personal.bio} onChange={v => handleInputChange('personal', 'bio', v)} />
+                <Input label={t('Location')} value={data.personal.location} onChange={v => handleInputChange('personal', 'location', v)} />
+                <TextArea label={t('Bio')} value={data.personal.bio} onChange={v => handleInputChange('personal', 'bio', v)} />
                 <div className="h-px bg-surface dark:bg-surface-dark" />
                 <div className="space-y-4">
-                  <Input icon={Mail} placeholder="Email" value={data.contact.email} onChange={v => handleInputChange('contact', 'email', v)} type="email" />
+                  <Input icon={Mail} placeholder={t('Email')} value={data.contact.email} onChange={v => handleInputChange('contact', 'email', v)} type="email" />
                   <div className="space-y-1">
                     <PhoneInput
                       international
                       defaultCountry="GB"
                       value={data.contact.phone || ''}
                       onChange={(value) => handleInputChange('contact', 'phone', value || '')}
-                      placeholder="Phone"
+                      placeholder={t('Phone')}
                       flags={flags}
                     />
                   </div>
-                  <Input icon={Globe} placeholder="Website" value={data.contact.website} onChange={v => handleInputChange('contact', 'website', v)} type="url" />
-                  <Input icon={LinkedinIcon} placeholder="LinkedIn" value={data.social.linkedin} onChange={v => handleInputChange('social', 'linkedin', v)} type="url" />
-                  <Input icon={TwitterIcon} placeholder="Twitter / X" value={data.social.twitter} onChange={v => handleInputChange('social', 'twitter', v)} type="url" />
+                  <Input icon={Globe} placeholder={t('Website')} value={data.contact.website} onChange={v => handleInputChange('contact', 'website', v)} type="url" />
+                  <Input icon={LinkedinIcon} placeholder={t('LinkedIn')} value={data.social.linkedin} onChange={v => handleInputChange('social', 'linkedin', v)} type="url" />
+                  <Input icon={TwitterIcon} placeholder={t('Twitter / X')} value={data.social.twitter} onChange={v => handleInputChange('social', 'twitter', v)} type="url" />
                   <Input icon={InstagramIcon} placeholder="Instagram" value={data.social.instagram} onChange={v => handleInputChange('social', 'instagram', v)} type="url" />
                   <Input icon={GithubIcon} placeholder="Github" value={data.social.github} onChange={v => handleInputChange('social', 'github', v)} type="url" />
-                  <Input icon={MatrixIcon} placeholder="Matrix share URL" value={data.social.matrix || ''} onChange={v => handleInputChange('social', 'matrix', v)} type="url" />
+                  <Input icon={MatrixIcon} placeholder={t('Matrix share URL')} value={data.social.matrix || ''} onChange={v => handleInputChange('social', 'matrix', v)} type="url" />
                 </div>
              </div>
            )}
@@ -3638,18 +3588,18 @@ function EditorView({ data, setData, onBack, onSave, slug, settings, csrfToken, 
            {activeTab === 'links' && (
              <div className="space-y-6">
                 <div className="flex justify-between items-center">
-                    <h3 className="text-sm font-medium text-text-primary dark:text-text-secondary-dark">Custom Links</h3>
+                    <h3 className="text-sm font-medium text-text-primary dark:text-text-secondary-dark">{t('Custom Links')}</h3>
                     {settings?.allow_links_customisation !== false ? (
-                      <button onClick={addLink} className="text-sm font-bold text-indigo-600 dark:text-indigo-400 hover:text-indigo-700 dark:hover:text-indigo-300 flex items-center gap-1"><Plus className="w-4 h-4" /> Add Link</button>
+                      <button onClick={addLink} className="text-sm font-bold text-indigo-600 dark:text-indigo-400 hover:text-indigo-700 dark:hover:text-indigo-300 flex items-center gap-1"><Plus className="w-4 h-4" />{' '}{t('Add Link')}</button>
                     ) : (
                       <div className="flex items-center gap-2 text-text-muted dark:text-text-muted-dark">
                         <Lock className="w-4 h-4" />
-                        <span className="text-sm">Locked</span>
+                        <span className="text-sm">{t('Locked')}</span>
                       </div>
                     )}
                 </div>
                 {settings?.allow_links_customisation === false ? (
-                  <LockedOption message="Your organisation has disabled custom links. Contact your administrator to enable this feature.">
+                  <LockedOption message={t('Your organisation has disabled custom links. Contact your administrator to enable this feature.')}>
                     <div className="space-y-4">
                       {data.links.map((link, index) => (
                         <div key={link.id} className="bg-surface dark:bg-surface-dark p-4 rounded-input border border-border dark:border-border-dark">
@@ -3665,15 +3615,13 @@ function EditorView({ data, setData, onBack, onSave, slug, settings, csrfToken, 
                         </div>
                       ))}
                       {data.links.length === 0 && (
-                        <div className="text-center py-8 text-text-muted-subtle dark:text-text-muted-dark text-sm border-thick border-dashed border-border dark:border-border-dark rounded-input">
-                          No custom links yet.
-                        </div>
+                        <div className="text-center py-8 text-text-muted-subtle dark:text-text-muted-dark text-sm border-thick border-dashed border-border dark:border-border-dark rounded-input">{t('No custom links yet.')}</div>
                       )}
                     </div>
                   </LockedOption>
                 ) : (
                 <div className="space-y-4">
-                    {isUploading && <div className="text-sm text-indigo-600 dark:text-indigo-400 animate-pulse">Uploading image...</div>}
+                    {isUploading && <div className="text-sm text-indigo-600 dark:text-indigo-400 animate-pulse">{t('Uploading image...')}</div>}
                     <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
                       <SortableContext items={data.links.map(link => link.id)} strategy={verticalListSortingStrategy}>
                         {data.links.map((link, index) => (
@@ -3690,7 +3638,7 @@ function EditorView({ data, setData, onBack, onSave, slug, settings, csrfToken, 
                                     className="p-1 rounded-button border border-border dark:border-border-dark bg-card dark:bg-surface-dark text-text-muted dark:text-text-muted-dark hover:border-action-dark hover:text-action-dark dark:hover:border-action dark:hover:text-action"
                                     {...attributes}
                                     {...listeners}
-                                    aria-label="Drag to reorder"
+                                    aria-label={t('Drag to reorder')}
                                   >
                                     <GripVertical className="w-4 h-4" />
                                   </button>
@@ -3701,7 +3649,7 @@ function EditorView({ data, setData, onBack, onSave, slug, settings, csrfToken, 
                                     onClick={() => moveLinkUp(index)}
                                     disabled={index === 0}
                                     className={`p-1 rounded-button border border-border dark:border-border-dark bg-card dark:bg-surface-dark text-text-muted dark:text-text-muted-dark hover:border-action-dark hover:text-action-dark dark:hover:border-action dark:hover:text-action disabled:opacity-40 disabled:cursor-not-allowed`}
-                                    aria-label="Move link up"
+                                    aria-label={t('Move link up')}
                                   >
                                     <ChevronUp className="w-4 h-4" />
                                   </button>
@@ -3710,12 +3658,12 @@ function EditorView({ data, setData, onBack, onSave, slug, settings, csrfToken, 
                                     onClick={() => moveLinkDown(index)}
                                     disabled={index === data.links.length - 1}
                                     className={`p-1 rounded-button border border-border dark:border-border-dark bg-card dark:bg-surface-dark text-text-muted dark:text-text-muted-dark hover:border-action-dark hover:text-action-dark dark:hover:border-action dark:hover:text-action disabled:opacity-40 disabled:cursor-not-allowed`}
-                                    aria-label="Move link down"
+                                    aria-label={t('Move link down')}
                                   >
                                     <ChevronDown className="w-4 h-4" />
                                   </button>
                                 </div>
-                                <button onClick={() => removeLink(link.id)} className="absolute top-2 right-2 text-text-muted-subtle dark:text-text-muted-dark hover:text-error-text dark:hover:text-error-text-dark hover:bg-error-bg dark:hover:bg-error-bg-dark rounded-full p-1 transition-colors" aria-label="Remove link">
+                                <button onClick={() => removeLink(link.id)} className="absolute top-2 right-2 text-text-muted-subtle dark:text-text-muted-dark hover:text-error-text dark:hover:text-error-text-dark hover:bg-error-bg dark:hover:bg-error-bg-dark rounded-full p-1 transition-colors" aria-label={t('Remove link')}>
                                   <X className="w-4 h-4"/>
                                 </button>
                                 <div className="grid gap-3 pt-6">
@@ -3723,13 +3671,13 @@ function EditorView({ data, setData, onBack, onSave, slug, settings, csrfToken, 
                                     <label
                                       htmlFor={`link-icon-upload-${link.id}`}
                                       className="w-10 h-10 rounded-container bg-card dark:bg-surface-dark border border-border dark:border-border-dark flex items-center justify-center shrink-0 overflow-hidden cursor-pointer hover:border-action dark:hover:border-action-dark"
-                                      title="Upload custom icon"
+                                      title={t('Upload custom icon')}
                                     >
                                       <LinkGlyph link={link} />
                                     </label>
                                     <input 
                                       type="text" 
-                                      placeholder="Link Title (e.g. Download CV)"
+                                      placeholder={t('Link Title (e.g. Download CV)')}
                                       value={link.title}
                                       onChange={(e) => updateLink(link.id, 'title', e.target.value)}
                                       className="flex-1 bg-card dark:bg-surface-dark border border-border dark:border-border-dark text-text-primary dark:text-text-primary-dark rounded-input px-3 py-2 text-sm focus:outline-none focus:border-action dark:focus:border-action-dark"
@@ -3753,7 +3701,7 @@ function EditorView({ data, setData, onBack, onSave, slug, settings, csrfToken, 
                                     <label
                                       htmlFor={`link-icon-upload-${link.id}`}
                                       className={`p-2 rounded-button border flex-shrink-0 cursor-pointer transition-all ${link.iconUrl ? 'bg-indigo-50 dark:bg-indigo-900/30 border-indigo-500 dark:border-indigo-400 text-indigo-600 dark:text-indigo-300' : 'bg-card dark:bg-surface-dark border-border dark:border-border-dark text-text-muted-subtle dark:text-text-muted-dark hover:border-border dark:hover:border-border-dark'}`}
-                                      title="Upload custom icon"
+                                      title={t('Upload custom icon')}
                                     >
                                       <Upload className="w-4 h-4" />
                                     </label>
@@ -3777,9 +3725,7 @@ function EditorView({ data, setData, onBack, onSave, slug, settings, csrfToken, 
                       </SortableContext>
                     </DndContext>
                     {data.links.length === 0 && (
-                        <div className="text-center py-8 text-text-muted-subtle dark:text-text-muted-dark text-sm border-thick border-dashed border-border dark:border-border-dark rounded-input">
-                            No custom links yet.
-                        </div>
+                        <div className="text-center py-8 text-text-muted-subtle dark:text-text-muted-dark text-sm border-thick border-dashed border-border dark:border-border-dark rounded-input">{t('No custom links yet.')}</div>
                     )}
                 </div>
                 )}
@@ -3789,17 +3735,17 @@ function EditorView({ data, setData, onBack, onSave, slug, settings, csrfToken, 
            {activeTab === 'images' && (
               <div className="space-y-8">
                 {settings?.allow_image_customisation === false ? (
-                  <LockedOption message="Your organisation has disabled custom image uploads. Contact your administrator to enable this feature.">
+                  <LockedOption message={t('Your organisation has disabled custom image uploads. Contact your administrator to enable this feature.')}>
                     <div className="space-y-8">
-                      <ImageUpload label="Profile Picture" image={data.images.avatar} onUpload={() => {}} onRemove={() => {}} disabled={true} />
-                      <ImageUpload label="Header Banner" image={data.images.banner} onUpload={() => {}} onRemove={() => {}} isBanner disabled={true} />
+                      <ImageUpload label={t('Profile Picture')} image={data.images.avatar} onUpload={() => {}} onRemove={() => {}} disabled={true} />
+                      <ImageUpload label={t('Header Banner')} image={data.images.banner} onUpload={() => {}} onRemove={() => {}} isBanner disabled={true} />
                     </div>
                   </LockedOption>
                 ) : (
                   <>
-                    {isUploading && <div className="text-center text-sm text-indigo-600 dark:text-indigo-400 animate-pulse">Uploading image...</div>}
-                    <ImageUpload label="Profile Picture" image={data.images.avatar} onUpload={e => handleImageUpload('avatar', e)} onRemove={() => handleInputChange('images', 'avatar', null)} />
-                    <ImageUpload label="Header Banner" image={data.images.banner} onUpload={e => handleImageUpload('banner', e)} onRemove={() => handleInputChange('images', 'banner', null)} isBanner />
+                    {isUploading && <div className="text-center text-sm text-indigo-600 dark:text-indigo-400 animate-pulse">{t('Uploading image...')}</div>}
+                    <ImageUpload label={t('Profile Picture')} image={data.images.avatar} onUpload={e => handleImageUpload(t('avatar'), e)} onRemove={() => handleInputChange('images', t('avatar'), null)} />
+                    <ImageUpload label={t('Header Banner')} image={data.images.banner} onUpload={e => handleImageUpload(t('banner'), e)} onRemove={() => handleInputChange('images', t('banner'), null)} isBanner />
                   </>
                 )}
               </div>
@@ -3808,7 +3754,7 @@ function EditorView({ data, setData, onBack, onSave, slug, settings, csrfToken, 
             {activeTab === 'style' && (
                <div className="space-y-6">
                  {settings?.allow_theme_customisation === false ? (
-                   <LockedOption message="Your organisation has disabled theme colour customisation. Your card will use the default theme colour.">
+                   <LockedOption message={t('Your organisation has disabled theme colour customisation. Your card will use the default theme colour.')}>
                      <div className="flex flex-wrap gap-4">
                        {(settings?.theme_colors || []).map(color => (
                          <div 
@@ -3841,7 +3787,7 @@ function EditorView({ data, setData, onBack, onSave, slug, settings, csrfToken, 
             {activeTab === 'sharing' && (
               <div className="space-y-6">
                 {settings?.allow_send_details_customisation === false ? (
-                  <LockedOption message="Your organisation has disabled send-your-details customisation. This is controlled by your organisation.">
+                  <LockedOption message={t('Your organisation has disabled send-your-details customisation. This is controlled by your organisation.')}>
                     <SendDetailsToggles data={data} onChange={() => {}} />
                   </LockedOption>
                 ) : (
@@ -3856,25 +3802,25 @@ function EditorView({ data, setData, onBack, onSave, slug, settings, csrfToken, 
             {activeTab === 'privacy' && (
               <div className="space-y-6">
                 {settings?.allow_privacy_customisation === false ? (
-                  <LockedOption message="Your organisation has disabled privacy settings customisation. Privacy settings are controlled by your organisation.">
+                  <LockedOption message={t('Your organisation has disabled privacy settings customisation. Privacy settings are controlled by your organisation.')}>
                     <div className="space-y-6">
                       <Toggle
-                        label="Require Interaction"
-                        description="Requires users to click a button to reveal email and phone. Prevents basic bots from seeing contact info in the initial page load."
+                        label={t('Require Interaction')}
+                        description={t('Requires users to click a button to reveal email and phone. Prevents basic bots from seeing contact info in the initial page load.')}
                         checked={data.privacy?.requireInteraction ?? true}
                         onChange={() => {}}
                       />
                       <div className="h-px bg-border-subtle" />
                       <Toggle
-                        label="Client-Side Obfuscation"
-                        description="Encodes email and phone in the HTML to make scraping harder. Note: Determined scrapers can still decode this."
+                        label={t('Client-Side Obfuscation')}
+                        description={t('Encodes email and phone in the HTML to make scraping harder. Note: Determined scrapers can still decode this.')}
                         checked={data.privacy?.clientSideObfuscation ?? false}
                         onChange={() => {}}
                       />
                       <div className="h-px bg-border-subtle" />
                       <Toggle
-                        label="Block Search Engines"
-                        description="Adds meta robots tag to prevent search engines from indexing this card."
+                        label={t('Block Search Engines')}
+                        description={t('Adds meta robots tag to prevent search engines from indexing this card.')}
                         checked={data.privacy?.blockRobots ?? false}
                         onChange={() => {}}
                       />
@@ -3883,22 +3829,22 @@ function EditorView({ data, setData, onBack, onSave, slug, settings, csrfToken, 
                 ) : (
                   <div className="space-y-6">
                     <Toggle
-                      label="Require Interaction"
-                      description="Requires users to click a button to reveal email and phone. Prevents basic bots from seeing contact info in the initial page load."
+                      label={t('Require Interaction')}
+                      description={t('Requires users to click a button to reveal email and phone. Prevents basic bots from seeing contact info in the initial page load.')}
                       checked={data.privacy?.requireInteraction ?? true}
                       onChange={(checked) => handleInputChange('privacy', 'requireInteraction', checked)}
                     />
                     <div className="h-px bg-border-subtle" />
                     <Toggle
-                      label="Client-Side Obfuscation"
-                      description="Encodes email and phone in the HTML to make scraping harder. Note: Determined scrapers can still decode this."
+                      label={t('Client-Side Obfuscation')}
+                      description={t('Encodes email and phone in the HTML to make scraping harder. Note: Determined scrapers can still decode this.')}
                       checked={data.privacy?.clientSideObfuscation ?? false}
                       onChange={(checked) => handleInputChange('privacy', 'clientSideObfuscation', checked)}
                     />
                     <div className="h-px bg-border-subtle" />
                     <Toggle
-                      label="Block Search Engines"
-                      description="Adds meta robots tag to prevent search engines from indexing this card."
+                      label={t('Block Search Engines')}
+                      description={t('Adds meta robots tag to prevent search engines from indexing this card.')}
                       checked={data.privacy?.blockRobots ?? false}
                       onChange={(checked) => handleInputChange('privacy', 'blockRobots', checked)}
                     />
@@ -3916,8 +3862,7 @@ function EditorView({ data, setData, onBack, onSave, slug, settings, csrfToken, 
       </div>
       <div className="fixed bottom-4 right-4 z-10 text-center group">
         <div className="flex justify-center">
-          <img src="/graphics/Swiish_Logo.svg" alt="Swiish" className="h-4 w-auto dark:hidden swiish-logo" />
-          <img src="/graphics/Swiish_Logo_DarkBg.svg" alt="Swiish" className="h-4 w-auto hidden dark:block swiish-logo" />
+          <Credito />
         </div>
       </div>
     </div>
@@ -3946,7 +3891,7 @@ function LockedOption({ message, children }) {
         <div className="bg-input-bg dark:bg-input-bg-dark rounded-container p-4 border border-border dark:border-border-dark shadow-lg max-w-sm mx-4">
           <div className="flex items-center gap-3 mb-2">
             <Lock className="w-5 h-5 text-text-muted dark:text-text-muted-dark" />
-            <span className="text-sm font-semibold text-text-primary dark:text-text-secondary-dark">Locked by Organisation</span>
+            <span className="text-sm font-semibold text-text-primary dark:text-text-secondary-dark">{t('Locked by Organisation')}</span>
           </div>
           <p className="text-xs text-text-secondary dark:text-text-muted-dark">{message}</p>
         </div>
@@ -3998,8 +3943,8 @@ function SendDetailsToggles({ data, onChange }) {
   return (
     <div className="space-y-6">
       <Toggle
-        label="Send your details"
-        description="Shows a button on your public card that lets visitors send you their own contact details."
+        label={t('Send your details')}
+        description={t('Shows a button on your public card that lets visitors send you their own contact details.')}
         checked={masterEnabled}
         onChange={(checked) => onChange('enabled', checked)}
       />
@@ -4007,32 +3952,32 @@ function SendDetailsToggles({ data, onChange }) {
       <div className={`space-y-6 ${masterEnabled ? '' : 'opacity-50 pointer-events-none'}`}>
         <div>
           <Toggle
-            label="WhatsApp"
-            description="Lets visitors open WhatsApp with a pre-filled message to your number. Requires a WhatsApp-capable phone number."
+            label={t('WhatsApp')}
+            description={t('Lets visitors open WhatsApp with a pre-filled message to your number. Requires a WhatsApp-capable phone number.')}
             checked={sendDetails.whatsapp ?? true}
             onChange={(checked) => onChange('whatsapp', checked)}
           />
           {!hasPhone && (
-            <p className="text-xs text-text-muted dark:text-text-muted-dark mt-1">Add a phone number in Details to use this.</p>
+            <p className="text-xs text-text-muted dark:text-text-muted-dark mt-1">{t('Add a phone number in Details to use this.')}</p>
           )}
         </div>
         <div className="h-px bg-border-subtle" />
         <Toggle
-          label="Email"
-          description="Lets visitors open their email client with a pre-filled message to your email address."
+          label={t('Email')}
+          description={t('Lets visitors open their email client with a pre-filled message to your email address.')}
           checked={sendDetails.email ?? true}
           onChange={(checked) => onChange('email', checked)}
         />
         <div className="h-px bg-border-subtle" />
         <div>
           <Toggle
-            label="Drop call"
-            description="Lets visitors call your number so you have a missed-call record of their number."
+            label={t('Drop call')}
+            description={t('Lets visitors call your number so you have a missed-call record of their number.')}
             checked={sendDetails.call ?? true}
             onChange={(checked) => onChange('call', checked)}
           />
           {!hasPhone && (
-            <p className="text-xs text-text-muted dark:text-text-muted-dark mt-1">Add a phone number in Details to use this.</p>
+            <p className="text-xs text-text-muted dark:text-text-muted-dark mt-1">{t('Add a phone number in Details to use this.')}</p>
           )}
         </div>
       </div>
@@ -4045,10 +3990,10 @@ function ImageUpload({ label, image, onUpload, onRemove, isBanner, disabled = fa
     <section>
       <h3 className="text-sm font-medium text-text-primary dark:text-text-secondary-dark mb-3">{label}</h3>
       <div className={`relative ${isBanner ? 'w-full h-32' : 'w-24 h-24'} rounded-input bg-surface dark:bg-surface-dark border-thick border-dashed border-border dark:border-border-dark flex items-center justify-center overflow-hidden group ${disabled ? 'opacity-50 cursor-not-allowed' : 'hover:border-border-dark dark:hover:border-border-dark'} transition-colors`}>
-        {image ? <img src={image} className="w-full h-full object-cover" alt="upload" /> : <div className="text-center text-text-muted-subtle dark:text-text-muted-dark pointer-events-none"><Upload className="w-6 h-6 mx-auto mb-1" /><span className="text-xs">Upload</span></div>}
+        {image ? <img src={image} className="w-full h-full object-cover" alt={t('upload')} /> : <div className="text-center text-text-muted-subtle dark:text-text-muted-dark pointer-events-none"><Upload className="w-6 h-6 mx-auto mb-1" /><span className="text-xs">{t('Upload')}</span></div>}
         <input type="file" accept="image/*" onChange={onUpload} disabled={disabled} className="absolute inset-0 opacity-0 cursor-pointer appearance-none bg-transparent focus:outline-none disabled:cursor-not-allowed" />
       </div>
-      {image && !disabled && <button onClick={onRemove} className="mt-2 text-sm text-red-500 dark:text-red-400 font-medium hover:text-red-600 dark:hover:text-red-300">Remove</button>}
+      {image && !disabled && <button onClick={onRemove} className="mt-2 text-sm text-red-500 dark:text-red-400 font-medium hover:text-red-600 dark:hover:text-red-300">{t('Remove')}</button>}
     </section>
   );
 }
@@ -4069,7 +4014,7 @@ function SocialIcon({ url, icon: Icon, label, themeColor }) {
 }
 
 // Color Selector Component
-function ColorSelector({ selectedColor, onSelect, label, showAuto = false, autoLabel = "Auto (complementary)" }) {
+function ColorSelector({ selectedColor, onSelect, label, showAuto = false, autoLabel = t('Auto (complementary)') }) {
   const colorGradients = {
     indigo: 'from-indigo-500 to-indigo-700',
     blue: 'from-blue-500 to-blue-700',
@@ -4103,7 +4048,7 @@ function ColorSelector({ selectedColor, onSelect, label, showAuto = false, autoL
                 : 'border-border dark:border-border-dark bg-surface dark:bg-surface-dark text-text-secondary dark:text-text-secondary-dark hover:border-border-dark dark:hover:border-border-dark'
             }`}
           >
-            <span>Auto</span>
+            <span>{t('Auto')}</span>
           </button>
         )}
         {TAILWIND_COLORS.map(color => (
@@ -4167,11 +4112,11 @@ function UserManagementView({ apiCall, userRole, onBack, showAlert, showConfirm 
         const data = await res.json();
         setUsers(data);
       } else {
-        if (showAlert) showAlert('Failed to load users', 'error');
+        if (showAlert) showAlert(t('Failed to load users'), 'error');
       }
     } catch (e) {
       console.error('Failed to fetch users:', e);
-      if (showAlert) showAlert('Error loading users', 'error');
+      if (showAlert) showAlert(t('Error loading users'), 'error');
     } finally {
       setIsLoading(false);
     }
@@ -4191,12 +4136,12 @@ function UserManagementView({ apiCall, userRole, onBack, showAlert, showConfirm 
 
   const handleCreateUser = async () => {
     if (!newUser.email || !newUser.password) {
-      if (showAlert) showAlert('Email and password are required', 'error');
+      if (showAlert) showAlert(t('Email and password are required'), 'error');
       return;
     }
 
     if (newUser.password.length < 8) {
-      if (showAlert) showAlert('Password must be at least 8 characters long', 'error');
+      if (showAlert) showAlert(t('Password must be at least 8 characters long'), 'error');
       return;
     }
 
@@ -4215,7 +4160,7 @@ function UserManagementView({ apiCall, userRole, onBack, showAlert, showConfirm 
         fetchUsers();
       } else {
         // Try to parse error response
-        let errorMessage = 'Failed to create user';
+        let errorMessage = t('Failed to create user');
         try {
           const errorData = await res.json();
           errorMessage = errorData.error || errorData.message || errorMessage;
@@ -4230,13 +4175,13 @@ function UserManagementView({ apiCall, userRole, onBack, showAlert, showConfirm 
             status: res.status,
             statusText: res.statusText
           });
-          errorMessage = `Failed to create user: ${res.status} ${res.statusText}`;
+          errorMessage = t('Failed to create user: {status} {statusText}', { status: res.status, statusText: res.statusText });
         }
         if (showAlert) showAlert(errorMessage, 'error');
       }
     } catch (e) {
       console.error('Error creating user:', e);
-      const errorMessage = e.message || 'Error creating user. Please try again.';
+      const errorMessage = e.message || t('Error creating user. Please try again.');
       if (showAlert) showAlert(errorMessage, 'error');
     } finally {
       setIsSaving(false);
@@ -4245,7 +4190,7 @@ function UserManagementView({ apiCall, userRole, onBack, showAlert, showConfirm 
 
   const handleSendInvitation = async () => {
     if (!newInvitation.email) {
-      if (showAlert) showAlert('Email is required', 'error');
+      if (showAlert) showAlert(t('Email is required'), 'error');
       return;
     }
 
@@ -4263,13 +4208,13 @@ function UserManagementView({ apiCall, userRole, onBack, showAlert, showConfirm 
           // No email was sent. Keep the modal open and show the link, because it is the only
           // chance the admin has to copy it before closing.
           setCreatedInviteUrl(data.invitationUrl);
-          if (showAlert) showAlert(data.warning || 'Invitation created but no email was sent. Copy the link to share it.', 'warning');
+          if (showAlert) showAlert(data.warning || t('Invitation created but no email was sent. Copy the link to share it.'), 'warning');
         } else {
           setIsSuccess(true);
           setTimeout(() => setIsSuccess(false), 2000);
           setShowInviteModal(false);
           if (data.status === 'failed' && showAlert) {
-            showAlert('Invitation created but email failed to send. You can retry from the invitations list below.', 'warning');
+            showAlert(t('Invitation created but email failed to send. You can retry from the invitations list below.'), 'warning');
           }
         }
 
@@ -4277,10 +4222,10 @@ function UserManagementView({ apiCall, userRole, onBack, showAlert, showConfirm 
         fetchInvitations();
       } else {
         const errorData = await res.json().catch(() => ({}));
-        if (showAlert) showAlert(errorData.error || 'Failed to send invitation', 'error');
+        if (showAlert) showAlert(errorData.error || t('Failed to send invitation'), 'error');
       }
     } catch (e) {
-      if (showAlert) showAlert('Error sending invitation', 'error');
+      if (showAlert) showAlert(t('Error sending invitation'), 'error');
     } finally {
       setIsSaving(false);
     }
@@ -4293,7 +4238,7 @@ function UserManagementView({ apiCall, userRole, onBack, showAlert, showConfirm 
       setCopiedInvitationId(key);
       setTimeout(() => setCopiedInvitationId(null), 2000);
     } catch (e) {
-      if (showAlert) showAlert('Could not copy the link. Select the link and copy it manually.', 'error');
+      if (showAlert) showAlert(t('Could not copy the link. Select the link and copy it manually.'), 'error');
     }
   };
 
@@ -4304,41 +4249,41 @@ function UserManagementView({ apiCall, userRole, onBack, showAlert, showConfirm 
         body: JSON.stringify({ role: newRole })
       });
       if (res.ok) {
-        if (showAlert) showAlert('User role updated successfully', 'success');
+        if (showAlert) showAlert(t('User role updated successfully'), 'success');
         fetchUsers();
         setEditingUserId(null);
       } else {
         const errorData = await res.json().catch(() => ({}));
-        if (showAlert) showAlert(errorData.error || 'Failed to update role', 'error');
+        if (showAlert) showAlert(errorData.error || t('Failed to update role'), 'error');
       }
     } catch (e) {
-      if (showAlert) showAlert('Error updating role', 'error');
+      if (showAlert) showAlert(t('Error updating role'), 'error');
     }
   };
 
   const handleRemoveUser = async (userId, userEmail) => {
     if (showConfirm) {
       showConfirm(
-        `Are you sure you want to permanently delete ${userEmail}? This will delete the user and all their cards. This action cannot be undone.`,
+        t('Are you sure you want to permanently delete {userEmail}? This will delete the user and all their cards. This action cannot be undone.', { userEmail }),
         async () => {
           try {
             const res = await apiCall(`${API_ENDPOINT}/admin/users/${userId}`, {
               method: 'DELETE'
             });
             if (res.ok) {
-              if (showAlert) showAlert('User deleted successfully', 'success');
+              if (showAlert) showAlert(t('User deleted successfully'), 'success');
               fetchUsers();
             } else {
               const errorData = await res.json().catch(() => ({}));
-              if (showAlert) showAlert(errorData.error || 'Failed to delete user', 'error');
+              if (showAlert) showAlert(errorData.error || t('Failed to delete user'), 'error');
             }
           } catch (e) {
-            if (showAlert) showAlert('Error deleting user', 'error');
+            if (showAlert) showAlert(t('Error deleting user'), 'error');
           }
         },
-        'Delete User',
-        'Delete',
-        'Cancel'
+        t('Delete User'),
+        t('Delete'),
+        t('Cancel')
       );
     }
   };
@@ -4351,36 +4296,36 @@ function UserManagementView({ apiCall, userRole, onBack, showAlert, showConfirm 
       if (res.ok) {
         const data = await res.json();
         if (showAlert) {
-          showAlert(data.success ? 'Invitation email sent successfully' : 'Failed to send invitation email',
+          showAlert(data.success ? t('Invitation email sent successfully') : t('Failed to send invitation email'),
                     data.success ? 'success' : 'error');
         }
         fetchInvitations();
       }
     } catch (e) {
-      if (showAlert) showAlert('Error retrying invitation', 'error');
+      if (showAlert) showAlert(t('Error retrying invitation'), 'error');
     }
   };
 
   const handleDeleteInvitation = async (invitationId) => {
     if (showConfirm) {
       showConfirm(
-        'Are you sure you want to delete this invitation?',
+        t('Are you sure you want to delete this invitation?'),
         async () => {
           try {
             const res = await apiCall(`${API_ENDPOINT}/admin/invitations/${invitationId}`, {
               method: 'DELETE'
             });
             if (res.ok) {
-              if (showAlert) showAlert('Invitation deleted', 'success');
+              if (showAlert) showAlert(t('Invitation deleted'), 'success');
               fetchInvitations();
             }
           } catch (e) {
-            if (showAlert) showAlert('Error deleting invitation', 'error');
+            if (showAlert) showAlert(t('Error deleting invitation'), 'error');
           }
         },
-        'Delete Invitation',
-        'Delete',
-        'Cancel'
+        t('Delete Invitation'),
+        t('Delete'),
+        t('Cancel')
       );
     }
   };
@@ -4389,11 +4334,9 @@ function UserManagementView({ apiCall, userRole, onBack, showAlert, showConfirm 
     return (
       <div className="min-h-screen bg-main dark:bg-main-dark flex items-center justify-center p-6">
         <div className="bg-card dark:bg-card-dark rounded-card p-8 shadow-lg max-w-md w-full">
-          <h2 className="text-xl font-bold text-text-primary dark:text-text-primary-dark mb-4">Access Denied</h2>
-          <p className="text-text-secondary dark:text-text-muted-dark mb-6">You don't have permission to manage users.</p>
-          <button onClick={onBack} className="px-4 py-2 bg-confirm dark:bg-confirm-dark text-confirm-text dark:text-confirm-text-dark rounded-full text-sm font-bold">
-            Back to Dashboard
-          </button>
+          <h2 className="text-xl font-bold text-text-primary dark:text-text-primary-dark mb-4">{t('Access Denied')}</h2>
+          <p className="text-text-secondary dark:text-text-muted-dark mb-6">{t('You don\'t have permission to manage users.')}</p>
+          <button onClick={onBack} className="px-4 py-2 bg-confirm dark:bg-confirm-dark text-confirm-text dark:text-confirm-text-dark rounded-full text-sm font-bold">{t('Back to Dashboard')}</button>
         </div>
       </div>
     );
@@ -4408,8 +4351,8 @@ function UserManagementView({ apiCall, userRole, onBack, showAlert, showConfirm 
               <ArrowLeft className="w-5 h-5"/>
             </button>
             <div>
-              <h1 className="text-xl font-bold text-text-primary dark:text-text-primary-dark">User Management</h1>
-              <p className="text-sm text-text-secondary dark:text-text-muted-dark">Manage users and invitations for your organisation</p>
+              <h1 className="text-xl font-bold text-text-primary dark:text-text-primary-dark">{t('User Management')}</h1>
+              <p className="text-sm text-text-secondary dark:text-text-muted-dark">{t('Manage users and invitations for your organisation')}</p>
             </div>
           </div>
           <div className="flex gap-3">
@@ -4421,14 +4364,12 @@ function UserManagementView({ apiCall, userRole, onBack, showAlert, showConfirm 
               }}
               className="px-4 py-2 bg-action dark:bg-action-dark text-white rounded-full text-sm font-bold flex items-center gap-2 hover:bg-action-hover dark:hover:bg-action-hover-dark"
             >
-              <Plus className="w-4 h-4" /> Invite User
-            </button>
+              <Plus className="w-4 h-4" />{' '}{t('Invite User')}</button>
             <button
               onClick={() => setShowCreateUserModal(true)}
               className="px-4 py-2 bg-confirm dark:bg-confirm-dark text-confirm-text dark:text-confirm-text-dark rounded-full text-sm font-bold flex items-center gap-2 hover:bg-confirm-hover dark:hover:bg-confirm-hover-dark"
             >
-              <Plus className="w-4 h-4" /> Create User
-            </button>
+              <Plus className="w-4 h-4" />{' '}{t('Create User')}</button>
           </div>
         </div>
       </div>
@@ -4436,20 +4377,18 @@ function UserManagementView({ apiCall, userRole, onBack, showAlert, showConfirm 
       <div className="flex-1 p-6 max-w-6xl mx-auto w-full">
         {isLoading ? (
           <div className="text-center py-12">
-            <div className="text-text-secondary dark:text-text-muted-dark">Loading users...</div>
+            <div className="text-text-secondary dark:text-text-muted-dark">{t('Loading users...')}</div>
           </div>
         ) : (
           <div className="space-y-6">
             <div className="bg-card dark:bg-card-dark rounded-input shadow-sm border border-border dark:border-border-dark overflow-hidden">
               <div className="p-6 border-b border-border dark:border-border-dark">
-                <h2 className="text-lg font-semibold text-text-primary dark:text-text-primary-dark">Organisation Users</h2>
-                <p className="text-sm text-text-secondary dark:text-text-muted-dark mt-1">Users currently in your organisation</p>
+                <h2 className="text-lg font-semibold text-text-primary dark:text-text-primary-dark">{t('Organisation Users')}</h2>
+                <p className="text-sm text-text-secondary dark:text-text-muted-dark mt-1">{t('Users currently in your organisation')}</p>
               </div>
               <div className="divide-y divide-slate-200 dark:divide-slate-700">
                 {users.length === 0 ? (
-                  <div className="p-6 text-center text-text-muted dark:text-text-muted-dark">
-                    No users found
-                  </div>
+                  <div className="p-6 text-center text-text-muted dark:text-text-muted-dark">{t('No users found')}</div>
                 ) : (
                   users.map((user) => {
                     const isCurrentUser = user.id === currentUserId;
@@ -4464,27 +4403,23 @@ function UserManagementView({ apiCall, userRole, onBack, showAlert, showConfirm 
                               <div className="font-medium text-text-primary dark:text-text-primary-dark flex items-center gap-2">
                                 {user.email}
                                 {isCurrentUser && (
-                                  <span className="text-xs text-text-muted dark:text-text-muted-dark">(You)</span>
+                                  <span className="text-xs text-text-muted dark:text-text-muted-dark">{t('(You)')}</span>
                                 )}
                               </div>
                               <div className="text-sm text-text-muted dark:text-text-muted-dark">
                                 {user.role === 'owner' ? (
-                                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-badge text-xs font-medium bg-indigo-100 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-300">
-                                    Owner
-                                  </span>
+                                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-badge text-xs font-medium bg-indigo-100 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-300">{t('Owner')}</span>
                                 ) : (
-                                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-badge text-xs font-medium bg-surface dark:bg-surface-dark text-text-primary dark:text-text-secondary-dark">
-                                    Member
-                                  </span>
+                                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-badge text-xs font-medium bg-surface dark:bg-surface-dark text-text-primary dark:text-text-secondary-dark">{t('Member')}</span>
                                 )}
-                                <span className="ml-2">Joined {new Date(user.created_at).toLocaleDateString()}</span>
+                                <span className="ml-2">{t('Joined {date}', { date: new Date(user.created_at).toLocaleDateString(LOCALE) })}</span>
                               </div>
                             </div>
                           </div>
                         </div>
                         <div className="flex items-center gap-3">
                           {isCurrentUser ? (
-                            <span className="text-xs text-text-muted dark:text-text-muted-dark italic">Cannot modify yourself</span>
+                            <span className="text-xs text-text-muted dark:text-text-muted-dark italic">{t('Cannot modify yourself')}</span>
                           ) : editingUserId === user.id ? (
                             <div className="flex items-center gap-2">
                               <select
@@ -4492,15 +4427,13 @@ function UserManagementView({ apiCall, userRole, onBack, showAlert, showConfirm 
                                 onChange={(e) => handleUpdateRole(user.id, e.target.value)}
                                 className="px-3 py-1.5 text-sm rounded-input border border-border dark:border-border-dark bg-input-bg dark:bg-input-bg-dark text-text-primary dark:text-text-primary-dark"
                               >
-                                <option value="member">Member</option>
-                                <option value="owner">Owner</option>
+                                <option value="member">{t('Member')}</option>
+                                <option value="owner">{t('Owner')}</option>
                               </select>
                               <button
                                 onClick={() => setEditingUserId(null)}
                                 className="px-3 py-1.5 text-sm bg-surface dark:bg-surface-dark text-text-primary dark:text-text-secondary-dark rounded-button hover:bg-surface dark:hover:bg-surface-dark"
-                              >
-                                Cancel
-                              </button>
+                              >{t('Cancel')}</button>
                             </div>
                           ) : (
                             <>
@@ -4508,14 +4441,12 @@ function UserManagementView({ apiCall, userRole, onBack, showAlert, showConfirm 
                                 onClick={() => setEditingUserId(user.id)}
                                 className="px-3 py-1.5 text-sm bg-surface dark:bg-surface-dark text-text-primary dark:text-text-secondary-dark rounded-button hover:bg-surface dark:hover:bg-surface-dark flex items-center gap-1"
                               >
-                                <Edit3 className="w-3 h-3" /> Change Role
-                              </button>
+                                <Edit3 className="w-3 h-3" />{' '}{t('Change Role')}</button>
                               <button
                                 onClick={() => handleRemoveUser(user.id, user.email)}
                                 className="px-3 py-1.5 text-sm bg-error-bg dark:bg-error-bg-dark text-error dark:text-error-text-dark rounded-badge hover:bg-error-bg dark:hover:bg-error-bg-dark flex items-center gap-1"
                               >
-                                <Trash2 className="w-3 h-3" /> Remove
-                              </button>
+                                <Trash2 className="w-3 h-3" />{' '}{t('Remove')}</button>
                             </>
                           )}
                         </div>
@@ -4529,14 +4460,12 @@ function UserManagementView({ apiCall, userRole, onBack, showAlert, showConfirm 
             {/* Pending Invitations Section */}
             <div className="bg-card dark:bg-card-dark rounded-input shadow-sm border border-border dark:border-border-dark overflow-hidden">
               <div className="p-6 border-b border-border dark:border-border-dark">
-                <h2 className="text-lg font-semibold text-text-primary dark:text-text-primary-dark">Pending Invitations</h2>
-                <p className="text-sm text-text-secondary dark:text-text-muted-dark mt-1">Invitations sent but not yet accepted</p>
+                <h2 className="text-lg font-semibold text-text-primary dark:text-text-primary-dark">{t('Pending Invitations')}</h2>
+                <p className="text-sm text-text-secondary dark:text-text-muted-dark mt-1">{t('Invitations sent but not yet accepted')}</p>
               </div>
               <div className="divide-y divide-slate-200 dark:divide-slate-700">
                 {invitations.filter(inv => inv.status !== 'accepted' && !inv.accepted_at).length === 0 ? (
-                  <div className="p-6 text-center text-text-muted dark:text-text-muted-dark">
-                    No pending invitations
-                  </div>
+                  <div className="p-6 text-center text-text-muted dark:text-text-muted-dark">{t('No pending invitations')}</div>
                 ) : (
                   invitations.filter(inv => inv.status !== 'accepted' && !inv.accepted_at).map(inv => (
                     <div key={inv.id} className="p-6 flex items-center justify-between hover:bg-surface dark:hover:bg-surface-dark/50 transition-colors">
@@ -4557,24 +4486,20 @@ function UserManagementView({ apiCall, userRole, onBack, showAlert, showConfirm 
                                 inv.status === 'expired' ? 'bg-gray-100 dark:bg-gray-900/30 text-gray-700 dark:text-gray-300' :
                                 'bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-300'
                               }`}>
-                                {inv.status === 'sent' && 'Sent'}
-                                {inv.status === 'failed' && 'Failed'}
-                                {inv.status === 'pending' && 'Pending'}
-                                {inv.status === 'expired' && 'Expired'}
+                                {inv.status === 'sent' && t('Sent')}
+                                {inv.status === 'failed' && t('Failed')}
+                                {inv.status === 'pending' && t('Pending')}
+                                {inv.status === 'expired' && t('Expired')}
                               </span>
                               {inv.role === 'owner' ? (
-                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-badge text-xs font-medium bg-indigo-100 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-300">
-                                  Owner
-                                </span>
+                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-badge text-xs font-medium bg-indigo-100 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-300">{t('Owner')}</span>
                               ) : (
-                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-badge text-xs font-medium bg-surface dark:bg-surface-dark text-text-primary dark:text-text-secondary-dark">
-                                  Member
-                                </span>
+                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-badge text-xs font-medium bg-surface dark:bg-surface-dark text-text-primary dark:text-text-secondary-dark">{t('Member')}</span>
                               )}
                               {inv.invited_by_email && (
-                                <span className="text-xs">invited by {inv.invited_by_email}</span>
+                                <span className="text-xs">{t('invited by {email}', { email: inv.invited_by_email })}</span>
                               )}
-                              <span className="text-xs">• {new Date(inv.created_at).toLocaleDateString()}</span>
+                              <span className="text-xs">• {new Date(inv.created_at).toLocaleDateString(LOCALE)}</span>
                             </div>
                           </div>
                         </div>
@@ -4584,27 +4509,25 @@ function UserManagementView({ apiCall, userRole, onBack, showAlert, showConfirm 
                           <button
                             onClick={() => handleRetryInvitation(inv.id)}
                             className="px-3 py-1.5 text-sm bg-action dark:bg-action-dark text-white rounded-button hover:bg-action-hover dark:hover:bg-action-hover-dark flex items-center gap-1"
-                            title="Retry sending email"
+                            title={t('Retry sending email')}
                           >
-                            <RefreshCw className="w-3 h-3" /> Retry
-                          </button>
+                            <RefreshCw className="w-3 h-3" />{' '}{t('Retry')}</button>
                         )}
                         {inv.invitationUrl && (
                           <button
                             onClick={() => handleCopyInviteLink(inv.invitationUrl, inv.id)}
                             className="px-3 py-1.5 text-sm bg-surface dark:bg-surface-dark text-text-primary dark:text-text-secondary-dark rounded-badge hover:bg-surface dark:hover:bg-surface-dark flex items-center gap-1"
-                            title="Copy invitation link"
+                            title={t('Copy invitation link')}
                           >
-                            {copiedInvitationId === inv.id ? <><Check className="w-3 h-3" /> Copied</> : <><Copy className="w-3 h-3" /> Copy link</>}
+                            {copiedInvitationId === inv.id ? <><Check className="w-3 h-3" />{' '}{t('Copied')}</> : <><Copy className="w-3 h-3" />{' '}{t('Copy link')}</>}
                           </button>
                         )}
                         <button
                           onClick={() => handleDeleteInvitation(inv.id)}
                           className="px-3 py-1.5 text-sm bg-error-bg dark:bg-error-bg-dark text-error dark:text-error-text-dark rounded-badge hover:bg-error-bg dark:hover:bg-error-bg-dark flex items-center gap-1"
-                          title="Delete invitation"
+                          title={t('Delete invitation')}
                         >
-                          <Trash2 className="w-3 h-3" /> Delete
-                        </button>
+                          <Trash2 className="w-3 h-3" />{' '}{t('Delete')}</button>
                       </div>
                     </div>
                   ))
@@ -4619,10 +4542,10 @@ function UserManagementView({ apiCall, userRole, onBack, showAlert, showConfirm 
       {showCreateUserModal && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
           <div className="bg-card dark:bg-card-dark rounded-card shadow-xl max-w-md w-full p-6">
-            <h3 className="text-lg font-bold text-text-primary dark:text-text-primary-dark mb-4">Create New User</h3>
+            <h3 className="text-lg font-bold text-text-primary dark:text-text-primary-dark mb-4">{t('Create New User')}</h3>
             <div className="space-y-4">
               <div>
-                <label className="text-sm font-medium text-text-primary dark:text-text-secondary-dark mb-2 block">Email</label>
+                <label className="text-sm font-medium text-text-primary dark:text-text-secondary-dark mb-2 block">{t('Email')}</label>
                 <input
                   type="email"
                   value={newUser.email}
@@ -4632,24 +4555,24 @@ function UserManagementView({ apiCall, userRole, onBack, showAlert, showConfirm 
                 />
               </div>
               <div>
-                <label className="text-sm font-medium text-text-primary dark:text-text-secondary-dark mb-2 block">Password</label>
+                <label className="text-sm font-medium text-text-primary dark:text-text-secondary-dark mb-2 block">{t('Password')}</label>
                 <input
                   type="password"
                   value={newUser.password}
                   onChange={(e) => setNewUser({ ...newUser, password: e.target.value })}
                   className="w-full px-4 py-2.5 rounded-input border border-border dark:border-border-dark bg-input-bg dark:bg-input-bg-dark text-text-primary dark:text-text-primary-dark focus:outline-none focus:ring-2 focus:ring-2 focus:ring-focus-ring dark:focus:ring-focus-ring-dark focus:border-action dark:focus:border-action-dark"
-                  placeholder="Minimum 8 characters"
+                  placeholder={t('Minimum 8 characters')}
                 />
               </div>
               <div>
-                <label className="text-sm font-medium text-text-primary dark:text-text-secondary-dark mb-2 block">Role</label>
+                <label className="text-sm font-medium text-text-primary dark:text-text-secondary-dark mb-2 block">{t('Role')}</label>
                 <select
                   value={newUser.role}
                   onChange={(e) => setNewUser({ ...newUser, role: e.target.value })}
                   className="w-full px-4 py-2.5 rounded-input border border-border dark:border-border-dark bg-input-bg dark:bg-input-bg-dark text-text-primary dark:text-text-primary-dark focus:outline-none focus:ring-2 focus:ring-2 focus:ring-focus-ring dark:focus:ring-focus-ring-dark focus:border-action dark:focus:border-action-dark"
                 >
-                  <option value="member">Member</option>
-                  <option value="owner">Owner</option>
+                  <option value="member">{t('Member')}</option>
+                  <option value="owner">{t('Owner')}</option>
                 </select>
               </div>
             </div>
@@ -4660,9 +4583,7 @@ function UserManagementView({ apiCall, userRole, onBack, showAlert, showConfirm 
                   setNewUser({ email: '', password: '', role: 'member' });
                 }}
                 className="flex-1 px-4 py-2.5 bg-surface dark:bg-surface-dark text-text-primary dark:text-text-secondary-dark rounded-button font-medium hover:bg-surface dark:hover:bg-surface-dark"
-              >
-                Cancel
-              </button>
+              >{t('Cancel')}</button>
               <button
                 onClick={handleCreateUser}
                 disabled={isSaving}
@@ -4675,7 +4596,7 @@ function UserManagementView({ apiCall, userRole, onBack, showAlert, showConfirm 
                 ) : (
                   <Save className="w-4 h-4" />
                 )}
-                {isSaving ? 'Creating...' : 'Create User'}
+                {isSaving ? t('Creating...') : t('Create User')}
               </button>
             </div>
           </div>
@@ -4687,13 +4608,11 @@ function UserManagementView({ apiCall, userRole, onBack, showAlert, showConfirm 
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
           <div className="bg-card dark:bg-card-dark rounded-card shadow-xl max-w-md w-full p-6">
             <h3 className="text-lg font-bold text-text-primary dark:text-text-primary-dark mb-4">
-              {createdInviteUrl ? 'Invitation Created' : 'Invite User'}
+              {createdInviteUrl ? t('Invitation Created') : t('Invite User')}
             </h3>
             {createdInviteUrl ? (
               <div className="space-y-4">
-                <p className="text-sm text-text-secondary dark:text-text-secondary-dark">
-                  No email was sent. Share this invitation link with the person you are inviting. It expires in 7 days.
-                </p>
+                <p className="text-sm text-text-secondary dark:text-text-secondary-dark">{t('No email was sent. Share this invitation link with the person you are inviting. It expires in 7 days.')}</p>
                 <div className="flex gap-2">
                   <input
                     type="text"
@@ -4707,14 +4626,14 @@ function UserManagementView({ apiCall, userRole, onBack, showAlert, showConfirm 
                     onClick={() => handleCopyInviteLink(createdInviteUrl, 'new')}
                     className="px-4 py-2.5 bg-action dark:bg-action-dark text-white rounded-button font-medium hover:bg-action-hover dark:hover:bg-action-hover-dark flex items-center gap-1 flex-shrink-0"
                   >
-                    {copiedInvitationId === 'new' ? <><Check className="w-4 h-4" /> Copied</> : <><Copy className="w-4 h-4" /> Copy</>}
+                    {copiedInvitationId === 'new' ? <><Check className="w-4 h-4" />{' '}{t('Copied')}</> : <><Copy className="w-4 h-4" />{' '}{t('Copy')}</>}
                   </button>
                 </div>
               </div>
             ) : (
               <div className="space-y-4">
                 <div>
-                  <label className="text-sm font-medium text-text-primary dark:text-text-secondary-dark mb-2 block">Email</label>
+                  <label className="text-sm font-medium text-text-primary dark:text-text-secondary-dark mb-2 block">{t('Email')}</label>
                   <input
                     type="email"
                     value={newInvitation.email}
@@ -4722,17 +4641,17 @@ function UserManagementView({ apiCall, userRole, onBack, showAlert, showConfirm 
                     className="w-full px-4 py-2.5 rounded-input border border-border dark:border-border-dark bg-input-bg dark:bg-input-bg-dark text-text-primary dark:text-text-primary-dark focus:outline-none focus:ring-2 focus:ring-2 focus:ring-focus-ring dark:focus:ring-focus-ring-dark focus:border-action dark:focus:border-action-dark"
                     placeholder="user@example.com"
                   />
-                  <p className="text-xs text-text-muted dark:text-text-muted-dark mt-1">An invitation email will be sent to this address</p>
+                  <p className="text-xs text-text-muted dark:text-text-muted-dark mt-1">{t('An invitation email will be sent to this address')}</p>
                 </div>
                 <div>
-                  <label className="text-sm font-medium text-text-primary dark:text-text-secondary-dark mb-2 block">Role</label>
+                  <label className="text-sm font-medium text-text-primary dark:text-text-secondary-dark mb-2 block">{t('Role')}</label>
                   <select
                     value={newInvitation.role}
                     onChange={(e) => setNewInvitation({ ...newInvitation, role: e.target.value })}
                     className="w-full px-4 py-2.5 rounded-input border border-border dark:border-border-dark bg-input-bg dark:bg-input-bg-dark text-text-primary dark:text-text-primary-dark focus:outline-none focus:ring-2 focus:ring-2 focus:ring-focus-ring dark:focus:ring-focus-ring-dark focus:border-action dark:focus:border-action-dark"
                   >
-                    <option value="member">Member</option>
-                    <option value="owner">Owner</option>
+                    <option value="member">{t('Member')}</option>
+                    <option value="owner">{t('Owner')}</option>
                   </select>
                 </div>
               </div>
@@ -4746,9 +4665,7 @@ function UserManagementView({ apiCall, userRole, onBack, showAlert, showConfirm 
                     setCopiedInvitationId(null);
                   }}
                   className="flex-1 px-4 py-2.5 bg-action dark:bg-action-dark text-white rounded-button font-bold hover:bg-action-hover dark:hover:bg-action-hover-dark"
-                >
-                  Done
-                </button>
+                >{t('Done')}</button>
               ) : (
                 <>
                   <button
@@ -4758,9 +4675,7 @@ function UserManagementView({ apiCall, userRole, onBack, showAlert, showConfirm 
                       setCreatedInviteUrl(null);
                     }}
                     className="flex-1 px-4 py-2.5 bg-surface dark:bg-surface-dark text-text-primary dark:text-text-secondary-dark rounded-button font-medium hover:bg-surface dark:hover:bg-surface-dark"
-                  >
-                    Cancel
-                  </button>
+                  >{t('Cancel')}</button>
                   <button
                     onClick={handleSendInvitation}
                     disabled={isSaving || isSuccess}
@@ -4772,19 +4687,13 @@ function UserManagementView({ apiCall, userRole, onBack, showAlert, showConfirm 
                   >
                     {isSaving ? (
                       <>
-                        <RefreshCw className="w-4 h-4 animate-spin" />
-                        Sending...
-                      </>
+                        <RefreshCw className="w-4 h-4 animate-spin" />{t('Sending...')}</>
                     ) : isSuccess ? (
                       <>
-                        <Check className="w-4 h-4" />
-                        Sent!
-                      </>
+                        <Check className="w-4 h-4" />{t('Sent!')}</>
                     ) : (
                       <>
-                        <Save className="w-4 h-4" />
-                        Send Invitation
-                      </>
+                        <Save className="w-4 h-4" />{t('Send Invitation')}</>
                     )}
                   </button>
                 </>
@@ -4824,16 +4733,16 @@ function InvitationAcceptance({ apiCall, showAlert, API_ENDPOINT }) {
         } else {
           const errorData = await res.json().catch(() => ({}));
           // If already accepted, treat as success and redirect
-          if (errorData.error && errorData.error.includes('already been accepted')) {
-            if (showAlert) showAlert('Welcome! Your account has been created.', 'success');
+          if (errorData.error && (errorData.error.includes('already been accepted') || errorData.error.includes(t('Invitation has already been accepted')))) {
+            if (showAlert) showAlert(t('Welcome! Your account has been created.'), 'success');
             setTimeout(() => navigate('/'), 500);
           } else {
-            setError(errorData.error || 'Invitation not found or has expired');
+            setError(errorData.error || t('Invitation not found or has expired'));
             setInvitation(null);
           }
         }
       } catch (e) {
-        setError('Error loading invitation');
+        setError(t('Error loading invitation'));
         setInvitation(null);
       } finally {
         setIsLoading(false);
@@ -4849,17 +4758,17 @@ function InvitationAcceptance({ apiCall, showAlert, API_ENDPOINT }) {
     setPasswordError(null);
 
     if (!password) {
-      setPasswordError('Password is required');
+      setPasswordError(t('Password is required'));
       return false;
     }
 
     if (password.length < 8) {
-      setPasswordError('Password must be at least 8 characters');
+      setPasswordError(t('Password must be at least 8 characters'));
       return false;
     }
 
     if (password !== confirmPassword) {
-      setPasswordError('Passwords do not match');
+      setPasswordError(t('Passwords do not match'));
       return false;
     }
 
@@ -4884,15 +4793,15 @@ function InvitationAcceptance({ apiCall, showAlert, API_ENDPOINT }) {
         const data = await res.json();
         // Set flag immediately to prevent re-fetching during redirect window
         setHasAccepted(true);
-        if (showAlert) showAlert('Welcome! Your account has been created.', 'success');
+        if (showAlert) showAlert(t('Welcome! Your account has been created.'), 'success');
         // Redirect to dashboard
         setTimeout(() => navigate('/'), 1000);
       } else {
         const errorData = await res.json().catch(() => ({}));
-        setPasswordError(errorData.error || 'Failed to accept invitation');
+        setPasswordError(errorData.error || t('Failed to accept invitation'));
       }
     } catch (e) {
-      setPasswordError('Error accepting invitation');
+      setPasswordError(t('Error accepting invitation'));
     } finally {
       setIsSubmitting(false);
     }
@@ -4903,7 +4812,7 @@ function InvitationAcceptance({ apiCall, showAlert, API_ENDPOINT }) {
       <div className="flex items-center justify-center min-h-screen bg-bg dark:bg-bg-dark">
         <div className="text-center">
           <RefreshCw className="w-8 h-8 animate-spin text-action dark:text-action-dark mx-auto mb-4" />
-          <p className="text-text-primary dark:text-text-primary-dark">Loading invitation...</p>
+          <p className="text-text-primary dark:text-text-primary-dark">{t('Loading invitation...')}</p>
         </div>
       </div>
     );
@@ -4914,14 +4823,12 @@ function InvitationAcceptance({ apiCall, showAlert, API_ENDPOINT }) {
       <div className="flex items-center justify-center min-h-screen bg-bg dark:bg-bg-dark p-4">
         <div className="max-w-md w-full bg-card dark:bg-card-dark rounded-card shadow-lg p-8 text-center">
           <AlertCircle className="w-12 h-12 text-red-500 mx-auto mb-4" />
-          <h1 className="text-xl font-bold text-text-primary dark:text-text-primary-dark mb-2">Invitation Invalid</h1>
-          <p className="text-text-secondary dark:text-text-secondary-dark mb-6">{error || 'This invitation link is not valid or has expired.'}</p>
+          <h1 className="text-xl font-bold text-text-primary dark:text-text-primary-dark mb-2">{t('Invitation Invalid')}</h1>
+          <p className="text-text-secondary dark:text-text-secondary-dark mb-6">{error || t('This invitation link is not valid or has expired.')}</p>
           <button
             onClick={() => navigate('/')}
             className="w-full px-4 py-2.5 bg-action dark:bg-action-dark text-white rounded-button font-medium hover:bg-action-hover dark:hover:bg-action-hover-dark"
-          >
-            Go to Login
-          </button>
+          >{t('Go to Login')}</button>
         </div>
       </div>
     );
@@ -4931,15 +4838,14 @@ function InvitationAcceptance({ apiCall, showAlert, API_ENDPOINT }) {
     <div className="flex items-center justify-center min-h-screen bg-bg dark:bg-bg-dark p-4">
       <div className="max-w-md w-full">
         <div className="bg-card dark:bg-card-dark rounded-card shadow-lg p-8 mb-4">
-          <h1 className="text-2xl font-bold text-text-primary dark:text-text-primary-dark mb-2">Join {invitation.organisationName}</h1>
-          <p className="text-text-secondary dark:text-text-secondary-dark mb-6">
-            You've been invited to join as a <span className="font-semibold capitalize">{invitation.role}</span>
+          <h1 className="text-2xl font-bold text-text-primary dark:text-text-primary-dark mb-2">{t('Join {name}', { name: invitation.organisationName })}</h1>
+          <p className="text-text-secondary dark:text-text-secondary-dark mb-6">{t('You\'ve been invited to join as a')}{' '}<span className="font-semibold capitalize">{invitation.role}</span>
           </p>
 
           <form onSubmit={handleAcceptInvitation} className="space-y-4">
             {/* Email display */}
             <div>
-              <label className="text-sm font-medium text-text-primary dark:text-text-secondary-dark block mb-2">Email</label>
+              <label className="text-sm font-medium text-text-primary dark:text-text-secondary-dark block mb-2">{t('Email')}</label>
               <input
                 type="email"
                 value={invitation.email}
@@ -4950,7 +4856,7 @@ function InvitationAcceptance({ apiCall, showAlert, API_ENDPOINT }) {
 
             {/* Password input */}
             <div>
-              <label className="text-sm font-medium text-text-primary dark:text-text-secondary-dark block mb-2">Password</label>
+              <label className="text-sm font-medium text-text-primary dark:text-text-secondary-dark block mb-2">{t('Password')}</label>
               <input
                 type="password"
                 value={password}
@@ -4958,14 +4864,14 @@ function InvitationAcceptance({ apiCall, showAlert, API_ENDPOINT }) {
                   setPassword(e.target.value);
                   setPasswordError(null);
                 }}
-                placeholder="Enter password (min 8 characters)"
+                placeholder={t('Enter password (min 8 characters)')}
                 className="w-full px-4 py-2.5 rounded-input border border-border dark:border-border-dark bg-input-bg dark:bg-input-bg-dark text-text-primary dark:text-text-primary-dark focus:outline-none focus:ring-2 focus:ring-focus-ring dark:focus:ring-focus-ring-dark focus:border-action dark:focus:border-action-dark"
               />
             </div>
 
             {/* Confirm password input */}
             <div>
-              <label className="text-sm font-medium text-text-primary dark:text-text-secondary-dark block mb-2">Confirm Password</label>
+              <label className="text-sm font-medium text-text-primary dark:text-text-secondary-dark block mb-2">{t('Confirm Password')}</label>
               <input
                 type="password"
                 value={confirmPassword}
@@ -4973,7 +4879,7 @@ function InvitationAcceptance({ apiCall, showAlert, API_ENDPOINT }) {
                   setConfirmPassword(e.target.value);
                   setPasswordError(null);
                 }}
-                placeholder="Confirm password"
+                placeholder={t('Confirm password')}
                 className="w-full px-4 py-2.5 rounded-input border border-border dark:border-border-dark bg-input-bg dark:bg-input-bg-dark text-text-primary dark:text-text-primary-dark focus:outline-none focus:ring-2 focus:ring-focus-ring dark:focus:ring-focus-ring-dark focus:border-action dark:focus:border-action-dark"
               />
             </div>
@@ -4993,21 +4899,15 @@ function InvitationAcceptance({ apiCall, showAlert, API_ENDPOINT }) {
             >
               {isSubmitting ? (
                 <>
-                  <RefreshCw className="w-4 h-4 animate-spin" />
-                  Creating Account...
-                </>
+                  <RefreshCw className="w-4 h-4 animate-spin" />{t('Creating Account...')}</>
               ) : (
                 <>
-                  <Check className="w-4 h-4" />
-                  Accept Invitation
-                </>
+                  <Check className="w-4 h-4" />{t('Accept Invitation')}</>
               )}
             </button>
           </form>
 
-          <p className="text-xs text-text-muted dark:text-text-muted-dark text-center mt-4">
-            By accepting this invitation, you agree to join the organization
-          </p>
+          <p className="text-xs text-text-muted dark:text-text-muted-dark text-center mt-4">{t('By accepting this invitation, you agree to join the organization')}</p>
         </div>
       </div>
     </div>
@@ -5033,10 +4933,10 @@ function ForgotPasswordView({ apiCall, showAlert }) {
       if (res.ok) {
         setIsSent(true);
       } else if (showAlert) {
-        showAlert(data.error || 'Failed to send password reset email', 'error');
+        showAlert(data.error || t('Failed to send password reset email'), 'error');
       }
     } catch (err) {
-      if (showAlert) showAlert('Error sending password reset email', 'error');
+      if (showAlert) showAlert(t('Error sending password reset email'), 'error');
     } finally {
       setIsSubmitting(false);
     }
@@ -5047,22 +4947,20 @@ function ForgotPasswordView({ apiCall, showAlert }) {
       <div className="bg-card dark:bg-card-dark max-w-sm w-full rounded-page shadow-xl p-8">
         <div className="text-center mb-8">
           <div className="w-16 h-16 bg-indigo-100 dark:bg-indigo-900/30 rounded-full flex items-center justify-center mx-auto mb-4 text-indigo-600 dark:text-indigo-400"><Lock className="w-8 h-8" /></div>
-          <h1 className="text-2xl font-bold text-text-primary dark:text-text-primary-dark">Forgot Password</h1>
-          <p className="text-sm text-text-muted dark:text-text-muted-dark mt-2">Enter your email address and we'll send you a link to reset your password.</p>
+          <h1 className="text-2xl font-bold text-text-primary dark:text-text-primary-dark">{t('Forgot Password')}</h1>
+          <p className="text-sm text-text-muted dark:text-text-muted-dark mt-2">{t('Enter your email address and we\'ll send you a link to reset your password.')}</p>
         </div>
         {isSent ? (
           <div className="space-y-4">
             <div className="flex items-start gap-2 text-sm text-text-secondary dark:text-text-secondary-dark bg-surface dark:bg-surface-dark p-4 rounded-input">
               <Check className="w-4 h-4 mt-0.5 flex-shrink-0 text-green-500" />
-              <span>If an account exists with that email address, a password reset link has been sent. The link expires in 1 hour.</span>
+              <span>{t('If an account exists with that email address, a password reset link has been sent. The link expires in 1 hour.')}</span>
             </div>
             <button
               type="button"
               onClick={() => navigate('/login')}
               className="w-full py-3.5 rounded-full bg-confirm dark:bg-confirm-dark text-confirm-text dark:text-confirm-text-dark font-bold hover:bg-confirm-hover dark:hover:bg-confirm-hover-dark transition-colors"
-            >
-              Back to Login
-            </button>
+            >{t('Back to Login')}</button>
           </div>
         ) : (
           <form onSubmit={handleSubmit} className="space-y-4">
@@ -5070,7 +4968,7 @@ function ForgotPasswordView({ apiCall, showAlert }) {
               type="email"
               value={email}
               onChange={e => setEmail(e.target.value)}
-              placeholder="Email"
+              placeholder={t('Email')}
               autoComplete="email"
               className="w-full px-5 py-3 rounded-input border border-border dark:border-border-dark bg-input-bg dark:bg-input-bg-dark text-text-primary dark:text-text-primary-dark focus:outline-none focus:ring-2 focus:ring-focus-ring dark:focus:ring-focus-ring-dark"
               required
@@ -5082,16 +4980,14 @@ function ForgotPasswordView({ apiCall, showAlert }) {
               className="w-full py-3.5 rounded-full bg-confirm dark:bg-confirm-dark text-confirm-text dark:text-confirm-text-dark font-bold hover:bg-confirm-hover dark:hover:bg-confirm-hover-dark transition-colors disabled:opacity-50 flex items-center justify-center gap-2"
             >
               {isSubmitting && <RefreshCw className="w-4 h-4 animate-spin" />}
-              {isSubmitting ? 'Sending...' : 'Send Reset Link'}
+              {isSubmitting ? t('Sending...') : t('Send Reset Link')}
             </button>
             <div className="text-center">
               <button
                 type="button"
                 onClick={() => navigate('/login')}
                 className="text-sm text-text-secondary dark:text-text-secondary-dark hover:text-text-primary dark:hover:text-text-primary-dark underline"
-              >
-                Back to Login
-              </button>
+              >{t('Back to Login')}</button>
             </div>
           </form>
         )}
@@ -5114,15 +5010,15 @@ function ResetPasswordView({ apiCall, showAlert }) {
     setError(null);
 
     if (!password) {
-      setError('Password is required');
+      setError(t('Password is required'));
       return;
     }
     if (password.length < 8) {
-      setError('Password must be at least 8 characters');
+      setError(t('Password must be at least 8 characters'));
       return;
     }
     if (password !== confirmPassword) {
-      setError('Passwords do not match');
+      setError(t('Passwords do not match'));
       return;
     }
 
@@ -5136,10 +5032,10 @@ function ResetPasswordView({ apiCall, showAlert }) {
       if (res.ok) {
         setIsSuccess(true);
       } else {
-        setError(data.error || 'Failed to reset password');
+        setError(data.error || t('Failed to reset password'));
       }
     } catch (err) {
-      setError('Error resetting password');
+      setError(t('Error resetting password'));
     } finally {
       setIsSubmitting(false);
     }
@@ -5150,22 +5046,20 @@ function ResetPasswordView({ apiCall, showAlert }) {
       <div className="bg-card dark:bg-card-dark max-w-sm w-full rounded-page shadow-xl p-8">
         <div className="text-center mb-8">
           <div className="w-16 h-16 bg-indigo-100 dark:bg-indigo-900/30 rounded-full flex items-center justify-center mx-auto mb-4 text-indigo-600 dark:text-indigo-400"><Lock className="w-8 h-8" /></div>
-          <h1 className="text-2xl font-bold text-text-primary dark:text-text-primary-dark">Reset Password</h1>
-          <p className="text-sm text-text-muted dark:text-text-muted-dark mt-2">Choose a new password for your account.</p>
+          <h1 className="text-2xl font-bold text-text-primary dark:text-text-primary-dark">{t('Reset Password')}</h1>
+          <p className="text-sm text-text-muted dark:text-text-muted-dark mt-2">{t('Choose a new password for your account.')}</p>
         </div>
         {isSuccess ? (
           <div className="space-y-4">
             <div className="flex items-start gap-2 text-sm text-text-secondary dark:text-text-secondary-dark bg-surface dark:bg-surface-dark p-4 rounded-input">
               <Check className="w-4 h-4 mt-0.5 flex-shrink-0 text-green-500" />
-              <span>Your password has been reset successfully. You can now log in with your new password.</span>
+              <span>{t('Your password has been reset successfully. You can now log in with your new password.')}</span>
             </div>
             <button
               type="button"
               onClick={() => navigate('/login')}
               className="w-full py-3.5 rounded-full bg-confirm dark:bg-confirm-dark text-confirm-text dark:text-confirm-text-dark font-bold hover:bg-confirm-hover dark:hover:bg-confirm-hover-dark transition-colors"
-            >
-              Go to Login
-            </button>
+            >{t('Go to Login')}</button>
           </div>
         ) : (
           <form onSubmit={handleSubmit} className="space-y-4">
@@ -5173,7 +5067,7 @@ function ResetPasswordView({ apiCall, showAlert }) {
               type="password"
               value={password}
               onChange={e => { setPassword(e.target.value); setError(null); }}
-              placeholder="New password (min 8 characters)"
+              placeholder={t('New password (min 8 characters)')}
               autoComplete="new-password"
               className="w-full px-5 py-3 rounded-input border border-border dark:border-border-dark bg-input-bg dark:bg-input-bg-dark text-text-primary dark:text-text-primary-dark focus:outline-none focus:ring-2 focus:ring-focus-ring dark:focus:ring-focus-ring-dark"
               required
@@ -5184,7 +5078,7 @@ function ResetPasswordView({ apiCall, showAlert }) {
               type="password"
               value={confirmPassword}
               onChange={e => { setConfirmPassword(e.target.value); setError(null); }}
-              placeholder="Confirm new password"
+              placeholder={t('Confirm new password')}
               autoComplete="new-password"
               className="w-full px-5 py-3 rounded-input border border-border dark:border-border-dark bg-input-bg dark:bg-input-bg-dark text-text-primary dark:text-text-primary-dark focus:outline-none focus:ring-2 focus:ring-focus-ring dark:focus:ring-focus-ring-dark"
               required
@@ -5197,16 +5091,14 @@ function ResetPasswordView({ apiCall, showAlert }) {
               className="w-full py-3.5 rounded-full bg-confirm dark:bg-confirm-dark text-confirm-text dark:text-confirm-text-dark font-bold hover:bg-confirm-hover dark:hover:bg-confirm-hover-dark transition-colors disabled:opacity-50 flex items-center justify-center gap-2"
             >
               {isSubmitting && <RefreshCw className="w-4 h-4 animate-spin" />}
-              {isSubmitting ? 'Resetting...' : 'Reset Password'}
+              {isSubmitting ? t('Resetting...') : t('Reset Password')}
             </button>
             <div className="text-center">
               <button
                 type="button"
                 onClick={() => navigate('/login')}
                 className="text-sm text-text-secondary dark:text-text-secondary-dark hover:text-text-primary dark:hover:text-text-primary-dark underline"
-              >
-                Back to Login
-              </button>
+              >{t('Back to Login')}</button>
             </div>
           </form>
         )}
@@ -5219,7 +5111,7 @@ function VerifyEmailView({ apiCall }) {
   const navigate = useNavigate();
   const { token } = useParams();
   const [status, setStatus] = useState('verifying');
-  const [message, setMessage] = useState('Verifying your email address...');
+  const [message, setMessage] = useState(t('Verifying your email address...'));
 
   useEffect(() => {
     let cancelled = false;
@@ -5231,15 +5123,15 @@ function VerifyEmailView({ apiCall }) {
         if (cancelled) return;
         if (res.ok) {
           setStatus('success');
-          setMessage(data.message || 'Email verified successfully');
+          setMessage(data.message || t('Email verified successfully'));
         } else {
           setStatus('error');
-          setMessage(data.error || 'Verification failed');
+          setMessage(data.error || t('Verification failed'));
         }
       } catch (err) {
         if (!cancelled) {
           setStatus('error');
-          setMessage('Error verifying email address');
+          setMessage(t('Error verifying email address'));
         }
       }
     };
@@ -5255,16 +5147,14 @@ function VerifyEmailView({ apiCall }) {
           {status === 'verifying' ? <RefreshCw className="w-8 h-8 animate-spin" /> : status === 'success' ? <Check className="w-8 h-8" /> : <AlertCircle className="w-8 h-8" />}
         </div>
         <h1 className="text-2xl font-bold text-text-primary dark:text-text-primary-dark mb-2">
-          {status === 'success' ? 'Email Verified' : status === 'error' ? 'Verification Failed' : 'Verify Email'}
+          {status === 'success' ? t('Email Verified') : status === 'error' ? t('Verification Failed') : t('Verify Email')}
         </h1>
         <p className={`text-sm mb-6 ${status === 'error' ? 'text-error-text dark:text-error-text-dark' : 'text-text-muted dark:text-text-muted-dark'}`}>{message}</p>
         <button
           type="button"
           onClick={() => navigate('/login')}
           className="w-full py-3.5 rounded-full bg-confirm dark:bg-confirm-dark text-confirm-text dark:text-confirm-text-dark font-bold hover:bg-confirm-hover dark:hover:bg-confirm-hover-dark transition-colors"
-        >
-          Go to Login
-        </button>
+        >{t('Go to Login')}</button>
       </div>
     </div>
   );
@@ -5311,15 +5201,15 @@ function AccountSettingsView({ apiCall, csrfReady, csrfStatus, onRetryCsrf, onBa
     setPasswordError(null);
 
     if (!currentPassword) {
-      setPasswordError('Current password is required');
+      setPasswordError(t('Current password is required'));
       return;
     }
     if (newPassword.length < 8) {
-      setPasswordError('New password must be at least 8 characters');
+      setPasswordError(t('New password must be at least 8 characters'));
       return;
     }
     if (newPassword !== confirmPassword) {
-      setPasswordError('Passwords do not match');
+      setPasswordError(t('Passwords do not match'));
       return;
     }
 
@@ -5334,12 +5224,12 @@ function AccountSettingsView({ apiCall, csrfReady, csrfStatus, onRetryCsrf, onBa
         setCurrentPassword('');
         setNewPassword('');
         setConfirmPassword('');
-        if (showAlert) showAlert(data.message || 'Password changed successfully', 'success');
+        if (showAlert) showAlert(data.message || t('Password changed successfully'), 'success');
       } else {
-        setPasswordError(data.error || 'Failed to change password');
+        setPasswordError(data.error || t('Failed to change password'));
       }
     } catch (err) {
-      setPasswordError('Error changing password');
+      setPasswordError(t('Error changing password'));
     } finally {
       setIsSavingPassword(false);
     }
@@ -5355,12 +5245,12 @@ function AccountSettingsView({ apiCall, csrfReady, csrfStatus, onRetryCsrf, onBa
       });
       const data = await res.json().catch(() => ({}));
       if (res.ok) {
-        setResendMessage({ type: 'success', text: data.message || 'Verification email sent' });
+        setResendMessage({ type: 'success', text: data.message || t('Verification email sent') });
       } else {
-        setResendMessage({ type: 'error', text: data.error || 'Failed to send verification email' });
+        setResendMessage({ type: 'error', text: data.error || t('Failed to send verification email') });
       }
     } catch (err) {
-      setResendMessage({ type: 'error', text: 'Error sending verification email' });
+      setResendMessage({ type: 'error', text: t('Error sending verification email') });
     } finally {
       setIsResending(false);
     }
@@ -5372,7 +5262,7 @@ function AccountSettingsView({ apiCall, csrfReady, csrfStatus, onRetryCsrf, onBa
         <button onClick={onBack} className="p-2 hover:bg-surface dark:hover:bg-surface-dark rounded-full text-text-muted dark:text-text-muted-dark">
           <ArrowLeft className="w-5 h-5" />
         </button>
-        <h1 className="text-xl font-bold text-text-primary dark:text-text-primary-dark">Account Settings</h1>
+        <h1 className="text-xl font-bold text-text-primary dark:text-text-primary-dark">{t('Account Settings')}</h1>
       </div>
 
       <div className="flex-1 p-6">
@@ -5384,32 +5274,29 @@ function AccountSettingsView({ apiCall, csrfReady, csrfStatus, onRetryCsrf, onBa
             >
               {csrfStatus === 'error' ? (
                 <>
-                  <p>Unable to load the security token. Retry before making changes.</p>
-                  <button type="button" onClick={onRetryCsrf} className="mt-2 font-medium underline">
-                    Retry loading security token
-                  </button>
+                  <p>{t('Unable to load the security token. Retry before making changes.')}</p>
+                  <button type="button" onClick={onRetryCsrf} className="mt-2 font-medium underline">{t('Retry loading security token')}</button>
                 </>
               ) : (
-                <p>Loading security token...</p>
+                <p>{t('Loading security token...')}</p>
               )}
             </div>
           )}
           {/* Email / verification */}
           <div className="bg-card dark:bg-card-dark rounded-card p-6 border border-border dark:border-border-dark shadow-sm">
-            <h2 className="text-base font-semibold text-text-primary dark:text-text-primary-dark mb-4 flex items-center gap-2"><Mail className="w-4 h-4" /> Email Address</h2>
+            <h2 className="text-base font-semibold text-text-primary dark:text-text-primary-dark mb-4 flex items-center gap-2"><Mail className="w-4 h-4" />{' '}{t('Email Address')}</h2>
             {isLoading ? (
-              <p className="text-sm text-text-muted dark:text-text-muted-dark">Loading...</p>
+              <p className="text-sm text-text-muted dark:text-text-muted-dark">{t('Loading...')}</p>
             ) : (
               <div className="space-y-4">
                 <div className="flex items-center gap-2 flex-wrap">
-                  <span className="text-text-primary dark:text-text-primary-dark break-all">{email || 'Not available'}</span>
+                  <span className="text-text-primary dark:text-text-primary-dark break-all">{email || t('Not available')}</span>
                   {emailVerified === true && (
                     <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-badge text-xs font-medium bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-300">
-                      <Check className="w-3 h-3" /> Verified
-                    </span>
+                      <Check className="w-3 h-3" />{' '}{t('Verified')}</span>
                   )}
                   {emailVerified === false && (
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-badge text-xs font-medium bg-surface dark:bg-surface-dark text-text-secondary dark:text-text-secondary-dark">Not verified</span>
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-badge text-xs font-medium bg-surface dark:bg-surface-dark text-text-secondary dark:text-text-secondary-dark">{t('Not verified')}</span>
                   )}
                 </div>
                 {emailVerified === false && (
@@ -5421,7 +5308,7 @@ function AccountSettingsView({ apiCall, csrfReady, csrfStatus, onRetryCsrf, onBa
                       className="px-4 py-2 rounded-button text-sm font-medium bg-card dark:bg-card-dark border border-border dark:border-border-dark hover:bg-surface dark:hover:bg-surface-dark text-text-primary dark:text-text-primary-dark transition-colors disabled:opacity-50 flex items-center gap-2"
                     >
                       {isResending && <RefreshCw className="w-4 h-4 animate-spin" />}
-                      {isResending ? 'Sending...' : 'Resend Verification Email'}
+                      {isResending ? t('Sending...') : t('Resend Verification Email')}
                     </button>
                     {resendMessage && (
                       <p className={`text-sm mt-2 ${resendMessage.type === 'error' ? 'text-error-text dark:text-error-text-dark' : 'text-text-secondary dark:text-text-secondary-dark'}`}>{resendMessage.text}</p>
@@ -5434,13 +5321,13 @@ function AccountSettingsView({ apiCall, csrfReady, csrfStatus, onRetryCsrf, onBa
 
           {/* Change password */}
           <div className="bg-card dark:bg-card-dark rounded-card p-6 border border-border dark:border-border-dark shadow-sm">
-            <h2 className="text-base font-semibold text-text-primary dark:text-text-primary-dark mb-4 flex items-center gap-2"><Lock className="w-4 h-4" /> Change Password</h2>
+            <h2 className="text-base font-semibold text-text-primary dark:text-text-primary-dark mb-4 flex items-center gap-2"><Lock className="w-4 h-4" />{' '}{t('Change Password')}</h2>
             <form onSubmit={handleChangePassword} className="space-y-4">
               <input
                 type="password"
                 value={currentPassword}
                 onChange={e => { setCurrentPassword(e.target.value); setPasswordError(null); }}
-                placeholder="Current password"
+                placeholder={t('Current password')}
                 autoComplete="current-password"
                 className="w-full px-5 py-3 rounded-input border border-border dark:border-border-dark bg-input-bg dark:bg-input-bg-dark text-text-primary dark:text-text-primary-dark focus:outline-none focus:ring-2 focus:ring-focus-ring dark:focus:ring-focus-ring-dark"
                 required
@@ -5449,7 +5336,7 @@ function AccountSettingsView({ apiCall, csrfReady, csrfStatus, onRetryCsrf, onBa
                 type="password"
                 value={newPassword}
                 onChange={e => { setNewPassword(e.target.value); setPasswordError(null); }}
-                placeholder="New password (min 8 characters)"
+                placeholder={t('New password (min 8 characters)')}
                 autoComplete="new-password"
                 className="w-full px-5 py-3 rounded-input border border-border dark:border-border-dark bg-input-bg dark:bg-input-bg-dark text-text-primary dark:text-text-primary-dark focus:outline-none focus:ring-2 focus:ring-focus-ring dark:focus:ring-focus-ring-dark"
                 required
@@ -5459,7 +5346,7 @@ function AccountSettingsView({ apiCall, csrfReady, csrfStatus, onRetryCsrf, onBa
                 type="password"
                 value={confirmPassword}
                 onChange={e => { setConfirmPassword(e.target.value); setPasswordError(null); }}
-                placeholder="Confirm new password"
+                placeholder={t('Confirm new password')}
                 autoComplete="new-password"
                 className="w-full px-5 py-3 rounded-input border border-border dark:border-border-dark bg-input-bg dark:bg-input-bg-dark text-text-primary dark:text-text-primary-dark focus:outline-none focus:ring-2 focus:ring-focus-ring dark:focus:ring-focus-ring-dark"
                 required
@@ -5472,7 +5359,7 @@ function AccountSettingsView({ apiCall, csrfReady, csrfStatus, onRetryCsrf, onBa
                 className="px-5 py-2 bg-confirm dark:bg-confirm-dark text-confirm-text dark:text-confirm-text-dark rounded-full text-sm font-bold flex items-center gap-2 hover:bg-confirm-hover dark:hover:bg-confirm-hover-dark transition-colors disabled:opacity-50"
               >
                 {isSavingPassword && <RefreshCw className="w-4 h-4 animate-spin" />}
-                {isSavingPassword ? 'Saving...' : 'Change Password'}
+                {isSavingPassword ? t('Saving...') : t('Change Password')}
               </button>
             </form>
           </div>
@@ -5558,7 +5445,7 @@ function SettingsView({ settings, setSettings, onBack, onSave, apiCall, showAler
   const [localSettings, setLocalSettings] = useState({
     ...settings,
     theme_colors: initializeColorData(settings.theme_colors || []),
-    theme_variant: settings.theme_variant || 'default',
+    theme_variant: normalizeThemeVariant(settings.theme_variant),
     // Initialize override toggles - default to true if undefined, but preserve false
     allow_theme_customisation: settings.allow_theme_customisation !== undefined ? Boolean(settings.allow_theme_customisation) : true,
     allow_image_customisation: settings.allow_image_customisation !== undefined ? Boolean(settings.allow_image_customisation) : true,
@@ -5574,13 +5461,23 @@ function SettingsView({ settings, setSettings, onBack, onSave, apiCall, showAler
   const [isThemeColorsOpen, setIsThemeColorsOpen] = useState(false);
   const [isAppThemesOpen, setIsAppThemesOpen] = useState(false);
 
+  // Cambia SOLO la variante de diseño; los colores de la organización no se tocan
+  // (así se puede usar Minimal o TAS con colores propios).
   const applyThemePreset = (variant) => {
-    setEditingColorIndex(null);
-    const preset = THEME_PRESETS?.[variant];
     setLocalSettings(prev => ({
       ...prev,
-      theme_variant: preset ? variant : 'custom',
-      theme_colors: preset ? initializeColorData(preset) : prev.theme_colors
+      theme_variant: normalizeThemeVariant(variant)
+    }));
+  };
+
+  // Reemplaza la paleta por la recomendada de la variante (acción explícita del usuario)
+  const resetThemeColors = (variant) => {
+    const preset = THEME_PRESETS?.[variant];
+    if (!preset) return;
+    setEditingColorIndex(null);
+    setLocalSettings(prev => ({
+      ...prev,
+      theme_colors: initializeColorData(preset)
     }));
   };
 
@@ -5589,7 +5486,7 @@ function SettingsView({ settings, setSettings, onBack, onSave, apiCall, showAler
     setLocalSettings({
       ...settings,
       theme_colors: initializeColorData(settings.theme_colors || []),
-      theme_variant: settings.theme_variant || localSettings.theme_variant || 'swiish',
+      theme_variant: normalizeThemeVariant(settings.theme_variant || localSettings.theme_variant),
       // Initialize override toggles - default to true if undefined, but preserve false
       allow_theme_customisation: settings.allow_theme_customisation !== undefined ? Boolean(settings.allow_theme_customisation) : true,
       allow_image_customisation: settings.allow_image_customisation !== undefined ? Boolean(settings.allow_image_customisation) : true,
@@ -5601,9 +5498,8 @@ function SettingsView({ settings, setSettings, onBack, onSave, apiCall, showAler
 
   // Apply app theme variant class to body for CSS overrides (swiish|minimal|custom)
   useEffect(() => {
-    const variant = localSettings.theme_variant || settings.theme_variant || 'swiish';
-    document.body.classList.remove('theme-swiish', 'theme-minimal', 'theme-custom');
-    document.body.classList.add(`theme-${variant}`);
+    const variant = normalizeThemeVariant(localSettings.theme_variant || settings.theme_variant);
+    applyThemeBodyClass(variant);
     applyThemeCssVars(variant);
   }, [localSettings.theme_variant, settings.theme_variant]);
 
@@ -5631,7 +5527,7 @@ function SettingsView({ settings, setSettings, onBack, onSave, apiCall, showAler
         body: JSON.stringify({
           default_organisation: localSettings.default_organisation,
           theme_colors: colorsToSave,
-          theme_variant: localSettings.theme_variant || 'swiish',
+          theme_variant: normalizeThemeVariant(localSettings.theme_variant),
           allow_theme_customisation: Boolean(localSettings.allow_theme_customisation),
           allow_image_customisation: Boolean(localSettings.allow_image_customisation),
           allow_links_customisation: Boolean(localSettings.allow_links_customisation),
@@ -5654,10 +5550,10 @@ function SettingsView({ settings, setSettings, onBack, onSave, apiCall, showAler
       } else {
         const errorData = await res.json().catch(() => ({}));
         console.error('Save failed:', errorData);
-        if (showAlert) showAlert('Failed to save settings', 'error');
+        if (showAlert) showAlert(t('Failed to save settings'), 'error');
       }
     } catch (e) {
-      if (showAlert) showAlert('Error saving settings', 'error');
+      if (showAlert) showAlert(t('Error saving settings'), 'error');
     } finally {
       setIsSaving(false);
     }
@@ -5685,8 +5581,7 @@ function SettingsView({ settings, setSettings, onBack, onSave, apiCall, showAler
       setEditingColorIndex(newColors.length - 1);
       return {
         ...prev,
-        theme_colors: newColors,
-        theme_variant: 'custom'
+        theme_colors: newColors
       };
     });
   };
@@ -5789,24 +5684,23 @@ function SettingsView({ settings, setSettings, onBack, onSave, apiCall, showAler
         }
         return c;
       });
-      return { ...prev, theme_colors: updated, theme_variant: 'custom' };
+      return { ...prev, theme_colors: updated };
     });
   };
 
   const removeColor = (colorIndex) => {
     if (localSettings.theme_colors.length <= 1) {
-      if (showAlert) showAlert('You must have at least one color', 'error');
+      if (showAlert) showAlert(t('You must have at least one color'), 'error');
       return;
     }
     const colorName = localSettings.theme_colors[colorIndex]?.name;
     if (showConfirm) {
       showConfirm(
-        `Delete color "${colorName}"?`,
+        t('Delete color "{colorName}"?', { colorName }),
         () => {
           setLocalSettings(prev => ({
             ...prev,
-            theme_colors: prev.theme_colors.filter((c, idx) => idx !== colorIndex),
-            theme_variant: 'custom'
+            theme_colors: prev.theme_colors.filter((c, idx) => idx !== colorIndex)
           }));
           if (editingColorIndex === colorIndex) {
             setEditingColorIndex(null);
@@ -5815,9 +5709,9 @@ function SettingsView({ settings, setSettings, onBack, onSave, apiCall, showAler
             setEditingColorIndex(editingColorIndex - 1);
           }
         },
-        'Delete Color',
-        'Delete',
-        'Cancel'
+        t('Delete Color'),
+        t('Delete'),
+        t('Cancel')
       );
     }
   };
@@ -5831,7 +5725,7 @@ function SettingsView({ settings, setSettings, onBack, onSave, apiCall, showAler
               <ArrowLeft className="w-5 h-5"/>
             </button>
             <div>
-              <h1 className="text-xl font-bold text-text-primary dark:text-text-primary-dark">Organisation Settings</h1>
+              <h1 className="text-xl font-bold text-text-primary dark:text-text-primary-dark">{t('Organisation Settings')}</h1>
             </div>
           </div>
           <button 
@@ -5846,7 +5740,7 @@ function SettingsView({ settings, setSettings, onBack, onSave, apiCall, showAler
             ) : (
               <Save className="w-4 h-4" />
             )}
-            {isSaving ? 'Saving...' : 'Save'}
+            {isSaving ? t('Saving...') : t('Save')}
           </button>
         </div>
 
@@ -5859,8 +5753,8 @@ function SettingsView({ settings, setSettings, onBack, onSave, apiCall, showAler
                 className="w-full flex items-center justify-between p-4 bg-surface dark:bg-card-dark/50 rounded-input hover:bg-surface dark:hover:bg-card-dark transition-colors"
               >
                 <div className="text-left">
-                  <h2 className="text-base font-semibold text-text-primary dark:text-text-primary-dark">Organisation Name</h2>
-                  <p className="text-sm text-text-secondary dark:text-text-muted-dark mt-1">This organisation name will be applied to all cards in your organisation. Users cannot change this.</p>
+                  <h2 className="text-base font-semibold text-text-primary dark:text-text-primary-dark">{t('Organisation Name')}</h2>
+                  <p className="text-sm text-text-secondary dark:text-text-muted-dark mt-1">{t('This organisation name will be applied to all cards in your organisation. Users cannot change this.')}</p>
                 </div>
                 {isOrganisationNameOpen ? (
                   <ChevronUp className="w-5 h-5 text-text-secondary dark:text-text-muted-dark" />
@@ -5876,7 +5770,7 @@ function SettingsView({ settings, setSettings, onBack, onSave, apiCall, showAler
                     value={localSettings.default_organisation || ''}
                     onChange={(e) => setLocalSettings(prev => ({ ...prev, default_organisation: e.target.value }))}
                     className="w-full px-4 py-2.5 rounded-input border border-border dark:border-border-dark bg-input-bg dark:bg-input-bg-dark text-text-primary dark:text-text-primary-dark focus:outline-none focus:ring-2 focus:ring-2 focus:ring-focus-ring dark:focus:ring-focus-ring-dark focus:border-action dark:focus:border-action-dark"
-                    placeholder="Organisation Name"
+                    placeholder={t('Organisation Name')}
                   />
                 </div>
               )}
@@ -5891,8 +5785,8 @@ function SettingsView({ settings, setSettings, onBack, onSave, apiCall, showAler
                 className="w-full flex items-center justify-between p-4 bg-surface dark:bg-card-dark/50 rounded-input hover:bg-surface dark:hover:bg-card-dark transition-colors"
               >
                 <div className="text-left">
-                  <h2 className="text-base font-semibold text-text-primary dark:text-text-primary-dark">User Customisation Controls</h2>
-                  <p className="text-sm text-text-secondary dark:text-text-muted-dark mt-1">Control what users in your organisation can customise on their cards.</p>
+                  <h2 className="text-base font-semibold text-text-primary dark:text-text-primary-dark">{t('User Customisation Controls')}</h2>
+                  <p className="text-sm text-text-secondary dark:text-text-muted-dark mt-1">{t('Control what users in your organisation can customise on their cards.')}</p>
                 </div>
                 {isCustomizationControlsOpen ? (
                   <ChevronUp className="w-5 h-5 text-text-secondary dark:text-text-muted-dark" />
@@ -5906,12 +5800,12 @@ function SettingsView({ settings, setSettings, onBack, onSave, apiCall, showAler
                   {/* Theme Customization Group */}
               <div className="bg-surface dark:bg-card-dark/50 rounded-input p-5 space-y-4">
                 <div>
-                  <h3 className="text-sm font-semibold text-text-primary dark:text-text-primary-dark mb-2">Theme Customisation</h3>
-                  <p className="text-xs text-text-secondary dark:text-text-muted-dark mb-4">Control whether users can choose theme colors for their cards.</p>
+                  <h3 className="text-sm font-semibold text-text-primary dark:text-text-primary-dark mb-2">{t('Theme Customisation')}</h3>
+                  <p className="text-xs text-text-secondary dark:text-text-muted-dark mb-4">{t('Control whether users can choose theme colors for their cards.')}</p>
                 </div>
                 <Toggle
-                  label="Allow users to choose theme colors"
-                  description="When enabled, users can select from your organisation's theme colour palette. When disabled, cards will use the first colour in your palette."
+                  label={t('Allow users to choose theme colors')}
+                  description={t('When enabled, users can select from your organisation\'s theme colour palette. When disabled, cards will use the first colour in your palette.')}
                   checked={localSettings.allow_theme_customisation === true}
                   onChange={(checked) => setLocalSettings(prev => ({ ...prev, allow_theme_customisation: checked }))}
                 />
@@ -5920,12 +5814,12 @@ function SettingsView({ settings, setSettings, onBack, onSave, apiCall, showAler
               {/* Image Customization Group */}
               <div className="bg-surface dark:bg-card-dark/50 rounded-input p-5 space-y-4">
                 <div>
-                  <h3 className="text-sm font-semibold text-text-primary dark:text-text-primary-dark mb-2">Image Customisation</h3>
-                  <p className="text-xs text-text-secondary dark:text-text-muted-dark mb-4">Control whether users can upload custom avatars and banner images.</p>
+                  <h3 className="text-sm font-semibold text-text-primary dark:text-text-primary-dark mb-2">{t('Image Customisation')}</h3>
+                  <p className="text-xs text-text-secondary dark:text-text-muted-dark mb-4">{t('Control whether users can upload custom avatars and banner images.')}</p>
                 </div>
                 <Toggle
-                  label="Allow users to upload custom avatars and banners"
-                  description="When enabled, users can upload their own images. When disabled, image uploads will be blocked."
+                  label={t('Allow users to upload custom avatars and banners')}
+                  description={t('When enabled, users can upload their own images. When disabled, image uploads will be blocked.')}
                   checked={localSettings.allow_image_customisation === true}
                   onChange={(checked) => setLocalSettings(prev => ({ ...prev, allow_image_customisation: checked }))}
                 />
@@ -5934,12 +5828,12 @@ function SettingsView({ settings, setSettings, onBack, onSave, apiCall, showAler
               {/* Links Customization Group */}
               <div className="bg-surface dark:bg-card-dark/50 rounded-input p-5 space-y-4">
                 <div>
-                  <h3 className="text-sm font-semibold text-text-primary dark:text-text-primary-dark mb-2">Links Customisation</h3>
-                  <p className="text-xs text-text-secondary dark:text-text-muted-dark mb-4">Control whether users can add custom links to their cards.</p>
+                  <h3 className="text-sm font-semibold text-text-primary dark:text-text-primary-dark mb-2">{t('Links Customisation')}</h3>
+                  <p className="text-xs text-text-secondary dark:text-text-muted-dark mb-4">{t('Control whether users can add custom links to their cards.')}</p>
                 </div>
                 <Toggle
-                  label="Allow users to add custom links"
-                  description="When enabled, users can add custom links to their cards. When disabled, the links section will be locked."
+                  label={t('Allow users to add custom links')}
+                  description={t('When enabled, users can add custom links to their cards. When disabled, the links section will be locked.')}
                   checked={localSettings.allow_links_customisation === true}
                   onChange={(checked) => setLocalSettings(prev => ({ ...prev, allow_links_customisation: checked }))}
                 />
@@ -5948,12 +5842,12 @@ function SettingsView({ settings, setSettings, onBack, onSave, apiCall, showAler
               {/* Privacy Settings Group */}
               <div className="bg-surface dark:bg-card-dark/50 rounded-input p-5 space-y-4">
                 <div>
-                  <h3 className="text-sm font-semibold text-text-primary dark:text-text-primary-dark mb-2">Privacy Settings</h3>
-                  <p className="text-xs text-text-secondary dark:text-text-muted-dark mb-4">Control whether users can change privacy settings on their cards.</p>
+                  <h3 className="text-sm font-semibold text-text-primary dark:text-text-primary-dark mb-2">{t('Privacy Settings')}</h3>
+                  <p className="text-xs text-text-secondary dark:text-text-muted-dark mb-4">{t('Control whether users can change privacy settings on their cards.')}</p>
                 </div>
                 <Toggle
-                  label="Allow users to change privacy settings"
-                  description="When enabled, users can modify privacy options (require interaction, obfuscation, block robots). When disabled, privacy settings will be locked to organisation defaults."
+                  label={t('Allow users to change privacy settings')}
+                  description={t('When enabled, users can modify privacy options (require interaction, obfuscation, block robots). When disabled, privacy settings will be locked to organisation defaults.')}
                   checked={localSettings.allow_privacy_customisation === true}
                   onChange={(checked) => setLocalSettings(prev => ({ ...prev, allow_privacy_customisation: checked }))}
                 />
@@ -5962,12 +5856,12 @@ function SettingsView({ settings, setSettings, onBack, onSave, apiCall, showAler
               {/* Send Your Details Group */}
               <div className="bg-surface dark:bg-card-dark/50 rounded-input p-5 space-y-4">
                 <div>
-                  <h3 className="text-sm font-semibold text-text-primary dark:text-text-primary-dark mb-2">Send Your Details</h3>
-                  <p className="text-xs text-text-secondary dark:text-text-muted-dark mb-4">Control whether users can change the send-your-details options on their cards (the WhatsApp/email/call CTA shown to visitors).</p>
+                  <h3 className="text-sm font-semibold text-text-primary dark:text-text-primary-dark mb-2">{t('Send Your Details')}</h3>
+                  <p className="text-xs text-text-secondary dark:text-text-muted-dark mb-4">{t('Control whether users can change the send-your-details options on their cards (the WhatsApp/email/call CTA shown to visitors).')}</p>
                 </div>
                 <Toggle
-                  label="Allow users to change send-your-details options"
-                  description="When enabled, users can enable/disable the send-your-details CTA and its individual channels. When disabled, these options are locked to their current values."
+                  label={t('Allow users to change send-your-details options')}
+                  description={t('When enabled, users can enable/disable the send-your-details CTA and its individual channels. When disabled, these options are locked to their current values.')}
                   checked={localSettings.allow_send_details_customisation === true}
                   onChange={(checked) => setLocalSettings(prev => ({ ...prev, allow_send_details_customisation: checked }))}
                 />
@@ -5985,8 +5879,8 @@ function SettingsView({ settings, setSettings, onBack, onSave, apiCall, showAler
                 className="w-full flex items-center justify-between p-4 bg-surface dark:bg-card-dark/50 rounded-input hover:bg-surface dark:hover:bg-card-dark transition-colors"
               >
                 <div className="text-left">
-                  <h2 className="text-base font-semibold text-text-primary dark:text-text-primary-dark">App Themes</h2>
-                  <p className="text-sm text-text-secondary dark:text-text-muted-dark mt-1">Choose the look for the app UI (backgrounds, chrome, buttons).</p>
+                  <h2 className="text-base font-semibold text-text-primary dark:text-text-primary-dark">{t('App Themes')}</h2>
+                  <p className="text-sm text-text-secondary dark:text-text-muted-dark mt-1">{t('Choose the look for the app UI (backgrounds, chrome, buttons).')}</p>
                 </div>
                 {isAppThemesOpen ? (
                   <ChevronUp className="w-5 h-5 text-text-secondary dark:text-text-muted-dark" />
@@ -5998,8 +5892,9 @@ function SettingsView({ settings, setSettings, onBack, onSave, apiCall, showAler
               {isAppThemesOpen && (
                 <div className="mt-4 space-y-3">
                   {[
-                    { id: 'swiish', title: 'Swiish', desc: 'Original Swiish theme with colors and textures.' },
-                    { id: 'minimal', title: 'Minimal', desc: 'Black/white, few grays, no textures, border-only accents.' },
+                    { id: 'tas', title: 'TAS', desc: t('White background, subtle borders, no textures, TAS red actions.') },
+                    { id: 'swiish', title: 'Swiish', desc: t('Original Swiish theme with colors and textures.') },
+                    { id: 'minimal', title: t('Minimal'), desc: t('Black/white, few grays, no textures, border-only accents.') },
                   ].map(opt => (
                     <label
                       key={opt.id}
@@ -6010,7 +5905,7 @@ function SettingsView({ settings, setSettings, onBack, onSave, apiCall, showAler
                         name="app-theme"
                         className="mt-1"
                         value={opt.id}
-                        checked={(localSettings.theme_variant || 'swiish') === opt.id}
+                        checked={normalizeThemeVariant(localSettings.theme_variant) === opt.id}
                         onChange={(e) => applyThemePreset(e.target.value)}
                       />
                       <div>
@@ -6019,6 +5914,11 @@ function SettingsView({ settings, setSettings, onBack, onSave, apiCall, showAler
                       </div>
                     </label>
                   ))}
+                  <button
+                    type="button"
+                    onClick={() => resetThemeColors(normalizeThemeVariant(localSettings.theme_variant))}
+                    className="text-sm underline text-text-secondary dark:text-text-muted-dark hover:text-text-primary dark:hover:text-text-primary-dark"
+                  >{t('Use the recommended color palette for this theme')}</button>
                 </div>
               )}
             </div>
@@ -6032,8 +5932,8 @@ function SettingsView({ settings, setSettings, onBack, onSave, apiCall, showAler
                 className="w-full flex items-center justify-between p-4 bg-surface dark:bg-card-dark/50 rounded-input hover:bg-surface dark:hover:bg-card-dark transition-colors"
               >
                 <div className="text-left">
-                  <h2 className="text-base font-semibold text-text-primary dark:text-text-primary-dark">Profile Colors</h2>
-                  <p className="text-sm text-text-secondary dark:text-text-muted-dark mt-1">Manage the color palette available for user cards.</p>
+                  <h2 className="text-base font-semibold text-text-primary dark:text-text-primary-dark">{t('Profile Colors')}</h2>
+                  <p className="text-sm text-text-secondary dark:text-text-muted-dark mt-1">{t('Manage the color palette available for user cards.')}</p>
                 </div>
                 {isThemeColorsOpen ? (
                   <ChevronUp className="w-5 h-5 text-text-secondary dark:text-text-muted-dark" />
@@ -6049,8 +5949,7 @@ function SettingsView({ settings, setSettings, onBack, onSave, apiCall, showAler
                         onClick={addColor}
                         className="text-sm font-bold text-indigo-600 dark:text-indigo-400 hover:text-indigo-700 dark:hover:text-indigo-300 flex items-center gap-1 px-4 py-2 bg-indigo-50 dark:bg-indigo-900/30 rounded-badge hover:bg-indigo-100 dark:hover:bg-indigo-900/50 transition-colors"
                       >
-                        <Plus className="w-4 h-4" /> Add Color
-                      </button>
+                        <Plus className="w-4 h-4" />{' '}{t('Add Color')}</button>
                     </div>
 
               <div className="space-y-4">
@@ -6059,31 +5958,27 @@ function SettingsView({ settings, setSettings, onBack, onSave, apiCall, showAler
                     {editingColorIndex === index ? (
                       <div className="space-y-4">
                         <div className="flex justify-between items-center">
-                          <h4 className="font-medium text-text-primary dark:text-text-primary-dark">Editing: {color.name}</h4>
+                          <h4 className="font-medium text-text-primary dark:text-text-primary-dark">{t('Editing: {name}', { name: color.name })}</h4>
                           <div className="flex gap-2">
                             <button
                               onClick={() => setEditingColorIndex(null)}
                               className="px-3 py-1 text-sm bg-card dark:bg-surface-dark border border-border dark:border-border-dark rounded-button hover:bg-surface dark:hover:bg-surface-dark text-text-primary dark:text-text-primary-dark"
-                            >
-                              Done
-                            </button>
+                            >{t('Done')}</button>
                             <button
                               onClick={() => removeColor(index)}
                               className="px-3 py-1 text-sm bg-error-bg dark:bg-error-bg-dark text-error dark:text-error-text-dark border border-error-border dark:border-error-border-dark rounded-badge hover:bg-error-bg dark:hover:bg-error-bg-dark"
-                            >
-                              Delete
-                            </button>
+                            >{t('Delete')}</button>
                           </div>
                         </div>
                         
                         <Input
-                          label="Color Name"
+                          label={t('Color Name')}
                           value={color.name}
                           onChange={(v) => updateColor(index, 'name', v)}
                         />
 
                         <div>
-                          <label className="text-sm font-medium text-text-primary dark:text-text-secondary-dark mb-2 block">Color Type</label>
+                          <label className="text-sm font-medium text-text-primary dark:text-text-secondary-dark mb-2 block">{t('Color Type')}</label>
                           <div className="flex gap-2">
                             <button
                               onClick={() => updateColor(index, 'colorType', 'standard')}
@@ -6092,9 +5987,7 @@ function SettingsView({ settings, setSettings, onBack, onSave, apiCall, showAler
                                   ? 'bg-indigo-50 dark:bg-indigo-900/30 border-indigo-500 dark:border-indigo-400 text-indigo-700 dark:text-indigo-300 font-medium'
                                   : 'bg-card dark:bg-surface-dark border-border dark:border-border-dark text-text-secondary dark:text-text-secondary-dark hover:bg-surface dark:hover:bg-surface-dark'
                               }`}
-                            >
-                              Standard Colors
-                            </button>
+                            >{t('Standard Colors')}</button>
                             <button
                               onClick={() => updateColor(index, 'colorType', 'custom')}
                               className={`flex-1 px-4 py-2 rounded-button border transition-all ${
@@ -6102,25 +5995,23 @@ function SettingsView({ settings, setSettings, onBack, onSave, apiCall, showAler
                                   ? 'bg-indigo-50 dark:bg-indigo-900/30 border-indigo-500 dark:border-indigo-400 text-indigo-700 dark:text-indigo-300 font-medium'
                                   : 'bg-card dark:bg-surface-dark border-border dark:border-border-dark text-text-secondary dark:text-text-secondary-dark hover:bg-surface dark:hover:bg-surface-dark'
                               }`}
-                            >
-                              Custom Colours
-                            </button>
+                            >{t('Custom Colours')}</button>
                           </div>
                         </div>
 
                         {(color.colorType || 'standard') === 'standard' ? (
                           <>
                             <ColorSelector
-                              label="Base Color"
+                              label={t('Base Color')}
                               selectedColor={color.baseColor || 'indigo'}
                               onSelect={(selected) => updateColor(index, 'baseColor', selected)}
                             />
-                            <p className="text-xs text-text-muted dark:text-text-muted-dark">Secondary: Auto (complementary)</p>
+                            <p className="text-xs text-text-muted dark:text-text-muted-dark">{t('Secondary: Auto (complementary)')}</p>
                           </>
                         ) : (
                           <>
                             <div>
-                              <label className="text-sm font-medium text-text-primary dark:text-text-secondary-dark mb-2 block">Base Color</label>
+                              <label className="text-sm font-medium text-text-primary dark:text-text-secondary-dark mb-2 block">{t('Base Color')}</label>
                               <div className="flex gap-2 items-center">
                                 <input
                                   type="color"
@@ -6139,7 +6030,7 @@ function SettingsView({ settings, setSettings, onBack, onSave, apiCall, showAler
                             </div>
 
                             <div>
-                              <label className="text-sm font-medium text-text-primary dark:text-text-secondary-dark mb-2 block">Secondary Color (optional)</label>
+                              <label className="text-sm font-medium text-text-primary dark:text-text-secondary-dark mb-2 block">{t('Secondary Color (optional)')}</label>
                               <div className="flex gap-2 items-center">
                                 <input
                                   type="color"
@@ -6151,18 +6042,18 @@ function SettingsView({ settings, setSettings, onBack, onSave, apiCall, showAler
                                   type="text"
                                   value={color.hexSecondary || ''}
                                   onChange={(e) => updateColor(index, 'hexSecondary', e.target.value || null)}
-                                  placeholder="Leave blank for auto (complementary)"
+                                  placeholder={t('Leave blank for auto (complementary)')}
                                   className="flex-1 px-4 py-2.5 rounded-input border border-border dark:border-border-dark bg-card dark:bg-surface-dark text-text-primary dark:text-text-primary-dark focus:outline-none focus:ring-2 focus:ring-2 focus:ring-focus-ring dark:focus:ring-focus-ring-dark focus:border-action dark:focus:border-action-dark font-mono text-sm"
                                 />
                               </div>
-                              <p className="text-xs text-text-muted dark:text-text-muted-dark mt-1">Leave blank to use auto (complementary) color</p>
+                              <p className="text-xs text-text-muted dark:text-text-muted-dark mt-1">{t('Leave blank to use auto (complementary) color')}</p>
                             </div>
                           </>
                         )}
 
                         {/* Preview of generated gradient */}
                         <div>
-                          <label className="text-sm font-medium text-text-primary dark:text-text-secondary-dark mb-2 block">Preview</label>
+                          <label className="text-sm font-medium text-text-primary dark:text-text-secondary-dark mb-2 block">{t('Preview')}</label>
                           <div 
                             className="w-full h-16 rounded-container overflow-hidden"
                             style={{ background: color.gradientStyle || 'linear-gradient(135deg, #4f46e5, #7c3aed)' }}
@@ -6171,14 +6062,12 @@ function SettingsView({ settings, setSettings, onBack, onSave, apiCall, showAler
 
                         {/* Collapsible advanced view */}
                         <details className="text-sm">
-                          <summary className="cursor-pointer text-text-secondary dark:text-text-muted-dark hover:text-text-primary dark:hover:text-text-primary-dark font-medium mb-2">
-                            Advanced: Generated Styles
-                          </summary>
+                          <summary className="cursor-pointer text-text-secondary dark:text-text-muted-dark hover:text-text-primary dark:hover:text-text-primary-dark font-medium mb-2">{t('Advanced: Generated Styles')}</summary>
                           <div className="bg-card dark:bg-surface-dark p-3 rounded-container border border-border dark:border-border-dark space-y-2 text-xs font-mono">
-                            <div><span className="text-text-muted dark:text-text-muted-dark">Gradient Style:</span> <span className="text-text-primary dark:text-text-primary-dark">{color.gradientStyle || 'N/A'}</span></div>
-                            <div><span className="text-text-muted dark:text-text-muted-dark">Button Style:</span> <span className="text-text-primary dark:text-text-primary-dark">{color.buttonStyle || 'N/A'}</span></div>
-                            <div><span className="text-text-muted dark:text-text-muted-dark">Link Style:</span> <span className="text-text-primary dark:text-text-primary-dark">{color.linkStyle || 'N/A'}</span></div>
-                            <div><span className="text-text-muted dark:text-text-muted-dark">Text Style:</span> <span className="text-text-primary dark:text-text-primary-dark">{color.textStyle || 'N/A'}</span></div>
+                            <div><span className="text-text-muted dark:text-text-muted-dark">{t('Gradient Style:')}</span> <span className="text-text-primary dark:text-text-primary-dark">{color.gradientStyle || 'N/A'}</span></div>
+                            <div><span className="text-text-muted dark:text-text-muted-dark">{t('Button Style:')}</span> <span className="text-text-primary dark:text-text-primary-dark">{color.buttonStyle || 'N/A'}</span></div>
+                            <div><span className="text-text-muted dark:text-text-muted-dark">{t('Link Style:')}</span> <span className="text-text-primary dark:text-text-primary-dark">{color.linkStyle || 'N/A'}</span></div>
+                            <div><span className="text-text-muted dark:text-text-muted-dark">{t('Text Style:')}</span> <span className="text-text-primary dark:text-text-primary-dark">{color.textStyle || 'N/A'}</span></div>
                           </div>
                         </details>
                       </div>
@@ -6194,7 +6083,7 @@ function SettingsView({ settings, setSettings, onBack, onSave, apiCall, showAler
                               {color.baseColor ? (color.baseColor.charAt(0).toUpperCase() + color.baseColor.slice(1)) : color.name}
                             </div>
                             <div className="text-xs text-text-muted dark:text-text-muted-dark">
-                              {color.baseColor ? 'Standard' : 'Custom'} (Secondary: Auto)
+                              {color.baseColor ? t('Standard') : t('Custom')} {t('(Secondary: Auto)')}
                             </div>
                           </div>
                         </div>
@@ -6202,8 +6091,7 @@ function SettingsView({ settings, setSettings, onBack, onSave, apiCall, showAler
                           onClick={() => setEditingColorIndex(index)}
                           className="px-3 py-1 text-sm bg-card dark:bg-surface-dark border border-border dark:border-border-dark rounded-button hover:bg-surface dark:hover:bg-surface-dark flex items-center gap-1 text-text-primary dark:text-text-primary-dark"
                         >
-                          <Edit3 className="w-3 h-3" /> Edit
-                        </button>
+                          <Edit3 className="w-3 h-3" />{' '}{t('Edit')}</button>
                       </div>
                     )}
                   </div>
@@ -6218,14 +6106,14 @@ function SettingsView({ settings, setSettings, onBack, onSave, apiCall, showAler
 
       <div className="hidden lg:flex w-1/2 bg-main dark:bg-main-dark items-center justify-center p-10">
         <div className="bg-card dark:bg-card-dark rounded-card p-8 shadow-lg max-w-md w-full border border-border dark:border-border-dark relative z-10 isolate">
-          <h3 className="text-lg font-bold text-text-primary dark:text-text-primary-dark mb-4">Preview</h3>
+          <h3 className="text-lg font-bold text-text-primary dark:text-text-primary-dark mb-4">{t('Preview')}</h3>
           <div className="space-y-4">
             <div>
-              <div className="text-sm text-text-secondary dark:text-text-muted-dark mb-2">Default Organisation:</div>
-              <div className="font-medium text-text-primary dark:text-text-primary-dark">{localSettings.default_organisation || 'Not set'}</div>
+              <div className="text-sm text-text-secondary dark:text-text-muted-dark mb-2">{t('Default Organisation:')}</div>
+              <div className="font-medium text-text-primary dark:text-text-primary-dark">{localSettings.default_organisation || t('Not set')}</div>
             </div>
             <div>
-              <div className="text-sm text-text-secondary dark:text-text-muted-dark mb-3">Color Effects:</div>
+              <div className="text-sm text-text-secondary dark:text-text-muted-dark mb-3">{t('Color Effects:')}</div>
               {(() => {
                 const previewColor = editingColorIndex !== null && localSettings.theme_colors?.[editingColorIndex]
                   ? localSettings.theme_colors[editingColorIndex]
@@ -6235,42 +6123,36 @@ function SettingsView({ settings, setSettings, onBack, onSave, apiCall, showAler
                   <div className="space-y-3">
                     {/* Text example */}
                     <div>
-                      <div className="text-xs text-text-muted dark:text-text-muted-dark mb-1">Text</div>
+                      <div className="text-xs text-text-muted dark:text-text-muted-dark mb-1">{t('Text')}</div>
                       <div 
                         className="text-lg font-medium"
                         style={{ color: previewColor?.textStyle || '#4f46e5' }}
-                      >
-                        Example Text
-                      </div>
+                      >{t('Example Text')}</div>
                     </div>
                     
                     {/* Link example */}
                     <div>
-                      <div className="text-xs text-text-muted dark:text-text-muted-dark mb-1">Link</div>
+                      <div className="text-xs text-text-muted dark:text-text-muted-dark mb-1">{t('Link')}</div>
                       <a 
                         href="#" 
                         className="inline-block px-4 py-2 rounded-input border border-border dark:border-border-dark transition-all hover:opacity-80"
                         style={{ color: previewColor?.linkStyle || '#4f46e5' }}
                         onClick={(e) => e.preventDefault()}
-                      >
-                        Example Link
-                      </a>
+                      >{t('Example Link')}</a>
                     </div>
                     
                     {/* Button example */}
                     <div>
-                      <div className="text-xs text-text-muted dark:text-text-muted-dark mb-1">Button</div>
+                      <div className="text-xs text-text-muted dark:text-text-muted-dark mb-1">{t('Button')}</div>
                       <button 
                         className="px-4 py-2 rounded-full font-medium text-white shadow-md transition-transform active:scale-[0.98]"
                         style={{ backgroundColor: previewColor?.buttonStyle || '#4f46e5' }}
-                      >
-                        Example Button
-                      </button>
+                      >{t('Example Button')}</button>
                     </div>
                     
                     {/* Gradient background example */}
                     <div>
-                      <div className="text-xs text-text-muted dark:text-text-muted-dark mb-1">Gradient Background</div>
+                      <div className="text-xs text-text-muted dark:text-text-muted-dark mb-1">{t('Gradient Background')}</div>
                       <div 
                         className="w-full h-12 rounded-container overflow-hidden"
                         style={{ background: previewColor?.gradientStyle || 'linear-gradient(135deg, #4f46e5, #7c3aed)' }}
@@ -6285,8 +6167,7 @@ function SettingsView({ settings, setSettings, onBack, onSave, apiCall, showAler
       </div>
       <div className="fixed bottom-4 right-4 z-10 text-center group">
         <div className="flex justify-center">
-          <img src="/graphics/Swiish_Logo.svg" alt="Swiish" className="h-4 w-auto dark:hidden swiish-logo" />
-          <img src="/graphics/Swiish_Logo_DarkBg.svg" alt="Swiish" className="h-4 w-auto hidden dark:block swiish-logo" />
+          <Credito />
         </div>
       </div>
     </div>

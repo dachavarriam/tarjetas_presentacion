@@ -1,11 +1,12 @@
 {
-  "short_name": "Swiish",
-  "name": "Swiish",
+  "short_name": "Tarjeta",
+  "name": "Tarjeta de presentación",
   "start_url": ".",
   "display": "standalone",
   "background_color": "#020617",
   "theme_color": "#020617",
-  "description": "Swiish digital business card – share your details instantly, even offline.",
+  "description": "Tarjeta de presentación digital: comparte tus datos al instante, incluso sin conexión.",
+  "lang": "es",
   "icons": [
     {
       "src": "/graphics/Swiish_Logo_Device.svg",

@@ -1,5 +1,6 @@
 require('dotenv').config();
 const express = require('express');
+const { t } = require('./src/i18n');
 const path = require('path');
 const cors = require('cors');
 const sqlite3 = require('sqlite3').verbose();
@@ -383,8 +384,24 @@ const getThemeColorHex = (colorName) => {
   return colorMap[normalizedColorName] || '#4f46e5';
 };
 
+// Variantes de diseño válidas (swiish | minimal | tas). Cualquier otro valor ('custom', etc.) cae en la de TAS.
+const THEME_VARIANTS = ['tas', 'swiish', 'minimal'];
+const DEFAULT_THEME_VARIANT = 'tas';
+const normalizeThemeVariant = (variant) => (THEME_VARIANTS.includes(variant) ? variant : DEFAULT_THEME_VARIANT);
+
 // Helper function to get default theme colours (hex-only format)
 const getDefaultThemeColors = () => [
+  {
+    name: "rojo-tas",
+    colorType: "custom",
+    baseColor: null,
+    hexBase: "#C33E34",
+    hexSecondary: "#A5332B",
+    gradientStyle: "linear-gradient(135deg, #C33E34, #A5332B)",
+    buttonStyle: "#C33E34",
+    linkStyle: "#C33E34",
+    textStyle: "#C33E34"
+  },
   { 
     name: "indigo", 
     colorType: "standard", 
@@ -597,7 +614,7 @@ const loginLimiter = rateLimit({
   max: 5, // 5 failed attempts per window
   // Only failed sign-ins count, so users sharing an IP (office, Wi-Fi, CGNAT) don't lock each other out
   skipSuccessfulRequests: true,
-  message: 'Too many login attempts, please try again later.',
+  message: t('Too many login attempts, please try again later.'),
   standardHeaders: true,
   legacyHeaders: false,
 });
@@ -612,7 +629,7 @@ const apiLimiter = rateLimit({
 const uploadLimiter = rateLimit({
   windowMs: 60 * 60 * 1000, // 1 hour
   max: 10, // 10 uploads per hour
-  message: 'Too many upload attempts, please try again later.',
+  message: t('Too many upload attempts, please try again later.'),
   standardHeaders: true,
   legacyHeaders: false,
 });
@@ -621,7 +638,7 @@ const uploadLimiter = rateLimit({
 const publicReadLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutes
   max: 300, // More lenient for public read operations
-  message: 'Too many requests from this IP, please try again later.',
+  message: t('Too many requests from this IP, please try again later.'),
   standardHeaders: true,
   legacyHeaders: false,
 });
@@ -629,7 +646,7 @@ const publicReadLimiter = rateLimit({
 const cardReadLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutes
   max: 200, // Moderate limit for card reads
-  message: 'Too many requests from this IP, please try again later.',
+  message: t('Too many requests from this IP, please try again later.'),
   standardHeaders: true,
   legacyHeaders: false,
 });
@@ -697,7 +714,7 @@ const requireAuth = (req, res, next) => {
   const token = req.cookies.authToken || (req.headers.authorization && req.headers.authorization.replace('Bearer ', ''));
 
   if (!token) {
-    return res.status(401).json({ error: 'Unauthorized' });
+    return res.status(401).json({ error: t('Unauthorized') });
   }
 
   try {
@@ -718,11 +735,11 @@ const requireAuth = (req, res, next) => {
         role: 'admin'
       };
     } else {
-      return res.status(401).json({ error: 'Unauthorized' });
+      return res.status(401).json({ error: t('Unauthorized') });
     }
     next();
   } catch (err) {
-    return res.status(401).json({ error: 'Unauthorized' });
+    return res.status(401).json({ error: t('Unauthorized') });
   }
 };
 
@@ -730,11 +747,11 @@ const requireAuth = (req, res, next) => {
 const requireRole = (...allowedRoles) => {
   return (req, res, next) => {
     if (!req.user) {
-      return res.status(401).json({ error: 'Unauthorized' });
+      return res.status(401).json({ error: t('Unauthorized') });
     }
     
     if (!allowedRoles.includes(req.user.role)) {
-      return res.status(403).json({ error: 'Forbidden: Insufficient permissions' });
+      return res.status(403).json({ error: t('Forbidden: Insufficient permissions') });
     }
     
     next();
@@ -748,12 +765,12 @@ const errorHandler = (err, req, res, next) => {
   // Don't leak error details in production
   if (NODE_ENV === 'production') {
     if (err.name === 'ValidationError') {
-      return res.status(400).json({ error: 'Invalid input' });
+      return res.status(400).json({ error: t('Invalid input') });
     }
     if (err.name === 'UnauthorizedError' || err.name === 'JsonWebTokenError') {
-      return res.status(401).json({ error: 'Unauthorized' });
+      return res.status(401).json({ error: t('Unauthorized') });
     }
-    return res.status(500).json({ error: 'Internal server error' });
+    return res.status(500).json({ error: t('Internal server error') });
   }
   
   // In development, show more details
@@ -884,10 +901,10 @@ async function generateGenericPreviewImage() {
           </linearGradient>
         </defs>
         <text x="600" y="315" font-family="Arial, sans-serif" font-size="48" font-weight="bold" text-anchor="middle" fill="#6b7280">
-          Card Preview
+          ${t('Card Preview')}
         </text>
         <text x="600" y="370" font-family="Arial, sans-serif" font-size="24" text-anchor="middle" fill="#9ca3af">
-          This card is private
+          ${t('This card is private')}
         </text>
       </svg>
     `;
@@ -1062,18 +1079,18 @@ app.get('/api/demo/status', apiLimiter, (req, res) => {
 });
 
 app.post('/api/setup/initialize', apiLimiter, csrfProtection, [
-  body('organisationName').trim().isLength({ min: 1, max: 200 }).withMessage('Organisation name is required and must be less than 200 characters'),
+  body('organisationName').trim().isLength({ min: 1, max: 200 }).withMessage(t('Organisation name is required and must be less than 200 characters')),
   body('adminEmail').custom((value) => {
     if (isValidEmail(value)) return true;
     throw new Error('Valid email required');
   }),
-  body('adminPassword').isLength({ min: 8 }).withMessage('Password must be at least 8 characters')
+  body('adminPassword').isLength({ min: 8 }).withMessage(t('Password must be at least 8 characters'))
 ], handleValidationErrors, async (req, res, next) => {
   // Only allow setup if no users exist
   db.get("SELECT COUNT(*) as count FROM users", [], async (err, row) => {
     if (err) return next(err);
     if (row.count > 0) {
-      return res.status(403).json({ error: 'Setup already completed' });
+      return res.status(403).json({ error: t('Setup already completed') });
     }
     
     const { organisationName, adminEmail, adminPassword } = req.body;
@@ -1172,7 +1189,7 @@ app.post('/api/login', loginLimiter, [
     if (isValidEmail(value)) return true;
     throw new Error('Valid email required');
   }),
-  body('password').notEmpty().withMessage('Password is required')
+  body('password').notEmpty().withMessage(t('Password is required'))
 ], handleValidationErrors, async (req, res, next) => {
   try {
     const { email, password } = req.body;
@@ -1185,13 +1202,13 @@ app.post('/api/login', loginLimiter, [
       
       // If no user found, return error
       if (!user) {
-        return res.status(401).json({ error: 'Invalid email or password' });
+        return res.status(401).json({ error: t('Invalid email or password') });
       }
 
       // Verify password
       const passwordMatch = await bcrypt.compare(password, user.password_hash);
       if (!passwordMatch) {
-        return res.status(401).json({ error: 'Invalid email or password' });
+        return res.status(401).json({ error: t('Invalid email or password') });
       }
       
       // Generate JWT token
@@ -1230,7 +1247,7 @@ app.post('/api/logout', (req, res) => {
 app.post('/api/upload', requireAuth, uploadLimiter, csrfProtection, upload.single('file'), async (req, res, next) => {
   try {
     if (!req.file) {
-      return res.status(400).json({ error: 'No file uploaded' });
+      return res.status(400).json({ error: t('No file uploaded') });
     }
 
     // Validate file type by reading actual file content
@@ -1248,7 +1265,7 @@ app.post('/api/upload', requireAuth, uploadLimiter, csrfProtection, upload.singl
         // Log but don't fail the request if cleanup fails
         log('Failed to delete invalid file:', unlinkErr.message);
       }
-      return res.status(400).json({ error: 'Invalid file type. Only images are allowed.' });
+      return res.status(400).json({ error: t('Invalid file type. Only images are allowed.') });
     }
 
     // Verify extension matches MIME type
@@ -1268,7 +1285,7 @@ app.post('/api/upload', requireAuth, uploadLimiter, csrfProtection, upload.singl
         // Log but don't fail the request if cleanup fails
         log('Failed to delete invalid file:', unlinkErr.message);
       }
-      return res.status(400).json({ error: 'File extension does not match file type' });
+      return res.status(400).json({ error: t('File extension does not match file type') });
     }
 
     // Link icons are rendered tiny (20x20px), so downscale large uploads to keep public pages fast
@@ -1311,7 +1328,7 @@ app.post('/api/upload', requireAuth, uploadLimiter, csrfProtection, upload.singl
 // GET Current User Info
 app.get('/api/auth/me', requireAuth, apiLimiter, (req, res, next) => {
   if (!req.user.id) {
-    return res.status(401).json({ error: 'Unauthorized' });
+    return res.status(401).json({ error: t('Unauthorized') });
   }
   
   db.get(
@@ -1322,7 +1339,7 @@ app.get('/api/auth/me', requireAuth, apiLimiter, (req, res, next) => {
     (err, user) => {
       if (err) return next(err);
       if (!user) {
-        return res.status(404).json({ error: 'User not found' });
+        return res.status(404).json({ error: t('User not found') });
       }
       res.json({
         id: user.id,
@@ -1459,7 +1476,7 @@ const cardDataValidation = [
 // GET All Cards (Admin Dashboard)
 app.get('/api/admin/cards', requireAuth, apiLimiter, (req, res, next) => {
   if (!req.user.id) {
-    return res.status(401).json({ error: 'Unauthorized' });
+    return res.status(401).json({ error: t('Unauthorized') });
   }
   
   // Owners see all cards in organisation, members see only their own
@@ -1727,7 +1744,7 @@ app.get('/api/admin/cards', requireAuth, apiLimiter, (req, res, next) => {
 const shortCodeLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutes
   max: 100, // 100 requests per window
-  message: 'Too many short code lookup attempts',
+  message: t('Too many short code lookup attempts'),
   standardHeaders: true,
   legacyHeaders: false
 });
@@ -1739,12 +1756,12 @@ app.get('/api/cards/short/:shortCode', cardReadLimiter, (req, res, next) => {
   // Validate: exactly 7 alphanumeric characters
   if (!shortCode || shortCode.length !== 7) {
     log(`[API] Short code validation failed: length=${shortCode?.length || 0}`);
-    return res.status(400).json({ error: `Short code must be exactly ${SHORT_CODE_LENGTH} characters` });
+    return res.status(400).json({ error: t('Short code must be exactly {length} characters', { length: SHORT_CODE_LENGTH }) });
   }
   
   if (!new RegExp(`^[a-zA-Z0-9]{${SHORT_CODE_LENGTH}}$`).test(shortCode)) {
     log(`[API] Short code validation failed: invalid format`);
-    return res.status(400).json({ error: 'Short code must contain only letters and numbers' });
+    return res.status(400).json({ error: t('Short code must contain only letters and numbers') });
   }
   
   log(`[API] Short code validated, querying database...`);
@@ -1786,7 +1803,7 @@ app.get('/api/cards/short/:shortCode', cardReadLimiter, (req, res, next) => {
 // Supports both slug and short_code identifiers
 // Route pattern: /api/cards/:identifier/preview.png
 app.get('/api/cards/:identifier/preview.png', cardReadLimiter, [
-  param('identifier').trim().matches(/^[a-zA-Z0-9-]+$/).withMessage('Invalid identifier')
+  param('identifier').trim().matches(/^[a-zA-Z0-9-]+$/).withMessage(t('Invalid identifier'))
 ], handleValidationErrors, async (req, res, next) => {
   try {
     const identifier = req.params.identifier; // Keep original case for short_code lookup
@@ -1847,7 +1864,7 @@ app.get('/api/cards/:identifier/preview.png', cardReadLimiter, [
 
     if (!cardRow) {
       console.log('[Preview] Card not found:', identifier);
-      return res.status(404).json({ error: 'Card not found' });
+      return res.status(404).json({ error: t('Card not found') });
     }
 
     let cardData;
@@ -1855,7 +1872,7 @@ app.get('/api/cards/:identifier/preview.png', cardReadLimiter, [
       cardData = JSON.parse(cardRow.data);
     } catch (e) {
       console.error('[Preview] Failed to parse card data:', e.message);
-      return res.status(500).json({ error: 'Invalid card data' });
+      return res.status(500).json({ error: t('Invalid card data') });
     }
 
     console.log('[Preview] Card data loaded for:', identifier);
@@ -1868,7 +1885,7 @@ app.get('/api/cards/:identifier/preview.png', cardReadLimiter, [
       console.log('[Preview] Privacy protection active for:', identifier);
       const genericImage = await generateGenericPreviewImage();
       if (!genericImage) {
-        return res.status(500).json({ error: 'Failed to generate preview' });
+        return res.status(500).json({ error: t('Failed to generate preview') });
       }
 
       res.set({
@@ -1885,7 +1902,7 @@ app.get('/api/cards/:identifier/preview.png', cardReadLimiter, [
 
     if (!previewBuffer) {
       console.error('[Preview] Failed to generate preview image');
-      return res.status(500).json({ error: 'Failed to generate preview' });
+      return res.status(500).json({ error: t('Failed to generate preview') });
     }
 
     // Write to cache atomically
@@ -1910,8 +1927,8 @@ app.get('/api/cards/:identifier/preview.png', cardReadLimiter, [
 // GET Org-scoped Card (Public endpoint - org slug + card slug)
 // MUST come after /api/cards/short/:shortCode and /api/cards/:identifier/preview.png
 app.get('/api/cards/:orgSlug/:cardSlug', cardReadLimiter, [
-  param('orgSlug').trim().matches(/^[a-z0-9-]+$/).withMessage('Invalid org slug'),
-  param('cardSlug').trim().matches(/^[a-z0-9-]+$/).withMessage('Invalid card slug')
+  param('orgSlug').trim().matches(/^[a-z0-9-]+$/).withMessage(t('Invalid org slug')),
+  param('cardSlug').trim().matches(/^[a-z0-9-]+$/).withMessage(t('Invalid card slug'))
 ], handleValidationErrors, (req, res, next) => {
   const orgSlug = req.params.orgSlug.toLowerCase();
   const cardSlug = req.params.cardSlug.toLowerCase();
@@ -1983,7 +2000,7 @@ app.get('/api/cards/:slug', cardReadLimiter, [
 
 // GET Admin Card by Owner (Admin endpoint - fetch a specific user's card by userId and slug)
 app.get('/api/admin/cards/:userId/:slug', apiLimiter, requireAuth, requireRole('owner'), [
-  param('userId').isUUID().withMessage('Invalid userId'),
+  param('userId').isUUID().withMessage(t('Invalid userId')),
   slugValidation
 ], handleValidationErrors, (req, res, next) => {
   const targetUserId = req.params.userId;
@@ -1998,14 +2015,14 @@ app.get('/api/admin/cards/:userId/:slug', apiLimiter, requireAuth, requireRole('
     [targetUserId, req.user.id],
     (err, user) => {
       if (err) return next(err);
-      if (!user) return res.status(404).json({ error: 'User not found in your organisation' });
+      if (!user) return res.status(404).json({ error: t('User not found in your organisation') });
 
       db.get(
         "SELECT data, short_code FROM cards WHERE slug = ? AND user_id = ?",
         [slug, targetUserId],
         (err, row) => {
           if (err) return next(err);
-          if (!row) return res.status(404).json({ error: 'Card not found' });
+          if (!row) return res.status(404).json({ error: t('Card not found') });
           try {
             const cardData = JSON.parse(row.data);
             cardData._shortCode = row.short_code;
@@ -2030,7 +2047,7 @@ app.get('/api/my/cards/:slug', apiLimiter, requireAuth, [
     [slug, req.user.id],
     (err, row) => {
       if (err) return next(err);
-      if (!row) return res.status(404).json({ error: 'Card not found' });
+      if (!row) return res.status(404).json({ error: t('Card not found') });
       try {
         const cardData = JSON.parse(row.data);
         cardData._shortCode = row.short_code;
@@ -2102,7 +2119,7 @@ app.post('/api/cards/:slug', requireAuth, apiLimiter, csrfProtection, [
 
   // Ensure user is authenticated
   if (!req.user.id || !req.user.organisationId) {
-    return res.status(401).json({ error: 'Unauthorized' });
+    return res.status(401).json({ error: t('Unauthorized') });
   }
   
   // Determine target userId for card creation
@@ -2201,7 +2218,7 @@ app.post('/api/cards/:slug', requireAuth, apiLimiter, csrfProtection, [
           db.get("SELECT 1 FROM cards WHERE slug = ? AND user_id != ? LIMIT 1", [slug, finalTargetUserId], (err, clash) => {
             if (err) return next(err);
             if (clash) {
-              return res.status(409).json({ error: 'That URL is already in use. Please choose a different one.' });
+              return res.status(409).json({ error: t('That URL is already in use. Please choose a different one.') });
             }
 
             // Generate a short code for the new card
@@ -2258,10 +2275,10 @@ app.post('/api/cards/:slug', requireAuth, apiLimiter, csrfProtection, [
     db.get("SELECT id, organisation_id FROM users WHERE id = ?", [req.body.userId], (err, targetUser) => {
       if (err) return next(err);
       if (!targetUser) {
-        return res.status(404).json({ error: 'Target user not found' });
+        return res.status(404).json({ error: t('Target user not found') });
       }
       if (targetUser.organisation_id !== req.user.organisationId) {
-        return res.status(403).json({ error: 'Cannot create card for user outside your organization' });
+        return res.status(403).json({ error: t('Cannot create card for user outside your organization') });
       }
       // Valid target user, proceed with card creation
       proceedWithCardSave(req.body.userId);
@@ -2298,7 +2315,7 @@ app.delete('/api/cards/:slug', requireAuth, apiLimiter, csrfProtection, [
   const slug = req.params.slug.toLowerCase();
   // Ensure user is authenticated
   if (!req.user.id) {
-    return res.status(401).json({ error: 'Unauthorized' });
+    return res.status(401).json({ error: t('Unauthorized') });
   }
 
   // Owners may pass ?userId= to delete another user's card within their organisation
@@ -2311,7 +2328,7 @@ app.delete('/api/cards/:slug', requireAuth, apiLimiter, csrfProtection, [
     db.get("SELECT short_code FROM cards WHERE slug = ? AND user_id = ?", [slug, targetUserId], (err, card) => {
       if (err) return next(err);
       if (!card) {
-        return res.status(404).json({ error: 'Card not found' });
+        return res.status(404).json({ error: t('Card not found') });
       }
 
       const shortCode = card.short_code;
@@ -2320,7 +2337,7 @@ app.delete('/api/cards/:slug', requireAuth, apiLimiter, csrfProtection, [
       db.run("DELETE FROM cards WHERE slug = ? AND user_id = ?", [slug, targetUserId], async function(err) {
         if (err) return next(err);
         if (this.changes === 0) {
-          return res.status(404).json({ error: 'Card not found' });
+          return res.status(404).json({ error: t('Card not found') });
         }
 
         // Invalidate cache for both slug and short_code
@@ -2338,7 +2355,7 @@ app.delete('/api/cards/:slug', requireAuth, apiLimiter, csrfProtection, [
       [requestedUserId, req.user.id],
       (err, user) => {
         if (err) return next(err);
-        if (!user) return res.status(404).json({ error: 'User not found in your organisation' });
+        if (!user) return res.status(404).json({ error: t('User not found in your organisation') });
         performDelete(requestedUserId);
       }
     );
@@ -2372,7 +2389,7 @@ const getOrganizationSettings = (organisationId, callback) => {
     if (!settings.theme_colors || !Array.isArray(settings.theme_colors)) {
       settings.theme_colors = getDefaultThemeColors();
     }
-    if (!settings.theme_variant) settings.theme_variant = 'swiish';
+    if (!settings.theme_variant) settings.theme_variant = DEFAULT_THEME_VARIANT;
     if (settings.allow_theme_customisation === undefined) settings.allow_theme_customisation = true;
     if (settings.allow_image_customisation === undefined) settings.allow_image_customisation = true;
     if (settings.allow_links_customisation === undefined) settings.allow_links_customisation = true;
@@ -2425,7 +2442,7 @@ app.get('/api/settings', apiLimiter, (req, res, next) => {
       settings.theme_colors = getDefaultThemeColors();
     }
     if (!settings.theme_variant) {
-      settings.theme_variant = 'swiish';
+      settings.theme_variant = DEFAULT_THEME_VARIANT;
     }
     if (!settings.default_organisation) {
       settings.default_organisation = 'My Organisation';
@@ -2443,7 +2460,7 @@ app.get('/api/settings', apiLimiter, (req, res, next) => {
 app.get('/api/admin/settings', requireAuth, requireRole('owner'), apiLimiter, (req, res, next) => {
   // Ensure user is authenticated and has organization
   if (!req.user.organisationId) {
-    return res.status(401).json({ error: 'Unauthorized' });
+    return res.status(401).json({ error: t('Unauthorized') });
   }
   
   db.all("SELECT key, value FROM organisation_settings WHERE organisation_id = ?", [req.user.organisationId], (err, rows) => {
@@ -2481,7 +2498,7 @@ app.get('/api/admin/settings', requireAuth, requireRole('owner'), apiLimiter, (r
       settings.theme_colors = getDefaultThemeColors();
     }
     if (!settings.theme_variant) {
-      settings.theme_variant = 'swiish';
+      settings.theme_variant = DEFAULT_THEME_VARIANT;
     }
     // Ensure override toggles have defaults (true = allow customisation)
     if (settings.allow_theme_customisation === undefined) {
@@ -2553,7 +2570,7 @@ app.post('/api/admin/settings', requireAuth, requireRole('owner'), apiLimiter, c
 ], handleValidationErrors, (req, res, next) => {
   // Ensure user is authenticated and has organization
   if (!req.user.organisationId) {
-    return res.status(401).json({ error: 'Unauthorized' });
+    return res.status(401).json({ error: t('Unauthorized') });
   }
   
   const { 
@@ -2636,7 +2653,7 @@ app.post('/api/admin/settings', requireAuth, requireRole('owner'), apiLimiter, c
   }
 
   if (theme_variant !== undefined) {
-    const variant = typeof theme_variant === 'string' ? theme_variant.trim().substring(0, 50) : 'swiish';
+    const variant = normalizeThemeVariant(typeof theme_variant === 'string' ? theme_variant.trim() : '');
     promises.push(new Promise((resolve, reject) => {
       db.run(
         "INSERT INTO organisation_settings (organisation_id, key, value, updated_at) VALUES (?, ?, ?, CURRENT_TIMESTAMP) ON CONFLICT(organisation_id, key) DO UPDATE SET value = excluded.value, updated_at = CURRENT_TIMESTAMP",
@@ -2691,7 +2708,7 @@ app.post('/api/admin/settings', requireAuth, requireRole('owner'), apiLimiter, c
 // GET All Users in Organization
 app.get('/api/admin/users', requireAuth, requireRole('owner'), apiLimiter, (req, res, next) => {
   if (!req.user.organisationId) {
-    return res.status(401).json({ error: 'Unauthorized' });
+    return res.status(401).json({ error: t('Unauthorized') });
   }
   
   db.all(
@@ -2710,11 +2727,11 @@ app.post('/api/admin/users', requireAuth, requireRole('owner'), apiLimiter, csrf
     if (isValidEmail(value)) return true;
     throw new Error('Valid email required');
   }),
-  body('password').isLength({ min: 8 }).withMessage('Password must be at least 8 characters'),
-  body('role').isIn(['owner', 'member']).withMessage('Role must be owner or member')
+  body('password').isLength({ min: 8 }).withMessage(t('Password must be at least 8 characters')),
+  body('role').isIn(['owner', 'member']).withMessage(t('Role must be owner or member'))
 ], handleValidationErrors, async (req, res, next) => {
   if (!req.user.organisationId) {
-    return res.status(401).json({ error: 'Unauthorized' });
+    return res.status(401).json({ error: t('Unauthorized') });
   }
   
   const { email, password, role } = req.body;
@@ -2723,7 +2740,7 @@ app.post('/api/admin/users', requireAuth, requireRole('owner'), apiLimiter, csrf
   db.get("SELECT id FROM users WHERE email = ?", [email.toLowerCase()], async (err, existingUser) => {
     if (err) return next(err);
     if (existingUser) {
-      return res.status(400).json({ error: 'User with this email already exists' });
+      return res.status(400).json({ error: t('User with this email already exists') });
     }
 
     // Check if ACTIVE invitation exists (pending/sent, not expired)
@@ -2734,7 +2751,7 @@ app.post('/api/admin/users', requireAuth, requireRole('owner'), apiLimiter, csrf
         if (err) return next(err);
         if (existingInvitation) {
           return res.status(400).json({
-            error: 'An active invitation already exists for this email. Please wait for the user to accept the invitation or delete it first.',
+            error: t('An active invitation already exists for this email. Please wait for the user to accept the invitation or delete it first.'),
             invitationStatus: existingInvitation.status
           });
         }
@@ -2761,11 +2778,11 @@ app.post('/api/admin/users', requireAuth, requireRole('owner'), apiLimiter, csrf
 
 // PATCH Update User Role
 app.patch('/api/admin/users/:userId', requireAuth, requireRole('owner'), apiLimiter, csrfProtection, [
-  param('userId').isUUID().withMessage('Invalid user ID'),
-  body('role').isIn(['owner', 'member']).withMessage('Role must be owner or member')
+  param('userId').isUUID().withMessage(t('Invalid user ID')),
+  body('role').isIn(['owner', 'member']).withMessage(t('Role must be owner or member'))
 ], handleValidationErrors, (req, res, next) => {
   if (!req.user.organisationId) {
-    return res.status(401).json({ error: 'Unauthorized' });
+    return res.status(401).json({ error: t('Unauthorized') });
   }
   
   const { userId } = req.params;
@@ -2773,14 +2790,14 @@ app.patch('/api/admin/users/:userId', requireAuth, requireRole('owner'), apiLimi
   
   // Cannot change own role
   if (userId === req.user.id) {
-    return res.status(400).json({ error: 'Cannot change your own role' });
+    return res.status(400).json({ error: t('Cannot change your own role') });
   }
   
   // Verify user is in same organization
   db.get("SELECT id, role FROM users WHERE id = ? AND organisation_id = ?", [userId, req.user.organisationId], (err, user) => {
     if (err) return next(err);
     if (!user) {
-      return res.status(404).json({ error: 'User not found' });
+      return res.status(404).json({ error: t('User not found') });
     }
     
     // If changing from owner to member, check if this is the last owner
@@ -2788,7 +2805,7 @@ app.patch('/api/admin/users/:userId', requireAuth, requireRole('owner'), apiLimi
       db.get("SELECT COUNT(*) as count FROM users WHERE organisation_id = ? AND role = 'owner'", [req.user.organisationId], (err, ownerCount) => {
         if (err) return next(err);
         if (ownerCount.count === 1) {
-          return res.status(400).json({ error: 'Cannot remove last owner from organization' });
+          return res.status(400).json({ error: t('Cannot remove last owner from organization') });
         }
         
         // Update role
@@ -2809,17 +2826,17 @@ app.patch('/api/admin/users/:userId', requireAuth, requireRole('owner'), apiLimi
 
 // DELETE Remove User from Organization (Hard Delete with Cascade)
 app.delete('/api/admin/users/:userId', requireAuth, requireRole('owner'), apiLimiter, csrfProtection, [
-  param('userId').isUUID().withMessage('Invalid user ID')
+  param('userId').isUUID().withMessage(t('Invalid user ID'))
 ], handleValidationErrors, async (req, res, next) => {
   if (!req.user.organisationId) {
-    return res.status(401).json({ error: 'Unauthorized' });
+    return res.status(401).json({ error: t('Unauthorized') });
   }
 
   const { userId } = req.params;
 
   // Cannot delete yourself
   if (userId === req.user.id) {
-    return res.status(400).json({ error: 'Cannot delete yourself' });
+    return res.status(400).json({ error: t('Cannot delete yourself') });
   }
 
   try {
@@ -2835,7 +2852,7 @@ app.delete('/api/admin/users/:userId', requireAuth, requireRole('owner'), apiLim
     });
 
     if (!user) {
-      return res.status(404).json({ error: 'User not found' });
+      return res.status(404).json({ error: t('User not found') });
     }
 
     // If deleting owner, check if this is the last owner
@@ -2851,7 +2868,7 @@ app.delete('/api/admin/users/:userId', requireAuth, requireRole('owner'), apiLim
       });
 
       if (ownerCount.count === 1) {
-        return res.status(400).json({ error: 'Cannot delete last owner from organization' });
+        return res.status(400).json({ error: t('Cannot delete last owner from organization') });
       }
     }
 
@@ -2920,10 +2937,10 @@ app.post('/api/admin/invitations', requireAuth, requireRole('owner'), apiLimiter
     if (isValidEmail(value)) return true;
     throw new Error('Valid email required');
   }),
-  body('role').isIn(['owner', 'member']).withMessage('Role must be owner or member')
+  body('role').isIn(['owner', 'member']).withMessage(t('Role must be owner or member'))
 ], handleValidationErrors, async (req, res, next) => {
   if (!req.user.organisationId) {
-    return res.status(401).json({ error: 'Unauthorized' });
+    return res.status(401).json({ error: t('Unauthorized') });
   }
 
   const { email, role } = req.body;
@@ -2939,7 +2956,7 @@ app.post('/api/admin/invitations', requireAuth, requireRole('owner'), apiLimiter
     });
 
     if (existingUser) {
-      return res.status(400).json({ error: 'User with this email already exists' });
+      return res.status(400).json({ error: t('User with this email already exists') });
     }
 
     // Check if ACTIVE invitation exists (pending/sent, not expired)
@@ -2957,7 +2974,7 @@ app.post('/api/admin/invitations', requireAuth, requireRole('owner'), apiLimiter
 
     if (existingInvitation) {
       return res.status(400).json({
-        error: 'Active invitation already exists for this email',
+        error: t('Active invitation already exists for this email'),
         status: existingInvitation.status
       });
     }
@@ -2998,18 +3015,18 @@ app.post('/api/admin/invitations', requireAuth, requireRole('owner'), apiLimiter
       if (emailTransporter) {
         const invitationUrl = `${APP_URL}/invite/${token}`;
         const emailHtml = `
-          <h2>You've been invited to join ${orgName}</h2>
-          <p>You've been invited to join ${orgName} on Swiish. Click the link below to accept the invitation and create your account.</p>
-          <p><a href="${invitationUrl}" style="background-color: #4f46e5; color: white; padding: 10px 20px; text-decoration: none; border-radius: 5px; display: inline-block;">Accept Invitation</a></p>
-          <p>This invitation will expire in 7 days.</p>
-          <p>If you didn't expect this invitation, you can safely ignore this email.</p>
+          <h2>${t("You've been invited to join {org}", { org: orgName })}</h2>
+          <p>${t("You've been invited to join {org} on the digital business card platform. Click the link below to accept the invitation and create your account.", { org: orgName })}</p>
+          <p><a href="${invitationUrl}" style="background-color: #4f46e5; color: white; padding: 10px 20px; text-decoration: none; border-radius: 5px; display: inline-block;">${t('Accept Invitation')}</a></p>
+          <p>${t('This invitation will expire in 7 days.')}</p>
+          <p>${t("If you didn't expect this invitation, you can safely ignore this email.")}</p>
         `;
-        const emailText = `You've been invited to join ${orgName} on Swiish. Visit ${invitationUrl} to accept the invitation. This invitation expires in 7 days.`;
+        const emailText = t("You've been invited to join {org}. Visit {url} to accept the invitation. This invitation expires in 7 days.", { org: orgName, url: invitationUrl });
 
         await emailTransporter.sendMail({
           from: SMTP_FROM,
           to: emailLower,
-          subject: `Invitation to join ${orgName} on Swiish`,
+          subject: t('Invitation to join {org}', { org: orgName }),
           text: emailText,
           html: emailHtml
         });
@@ -3063,7 +3080,7 @@ app.post('/api/admin/invitations', requireAuth, requireRole('owner'), apiLimiter
 
 // GET Invitation Details (Public)
 app.get('/api/invitations/:token', publicReadLimiter, [
-  param('token').isLength({ min: 64, max: 64 }).withMessage('Invalid invitation token')
+  param('token').isLength({ min: 64, max: 64 }).withMessage(t('Invalid invitation token'))
 ], handleValidationErrors, (req, res, next) => {
   const { token } = req.params;
   
@@ -3073,13 +3090,13 @@ app.get('/api/invitations/:token', publicReadLimiter, [
     (err, invitation) => {
       if (err) return next(err);
       if (!invitation) {
-        return res.status(404).json({ error: 'Invitation not found' });
+        return res.status(404).json({ error: t('Invitation not found') });
       }
       if (invitation.accepted_at) {
-        return res.status(400).json({ error: 'Invitation has already been accepted' });
+        return res.status(400).json({ error: t('Invitation has already been accepted') });
       }
       if (new Date(invitation.expires_at) < new Date()) {
-        return res.status(400).json({ error: 'Invitation has expired' });
+        return res.status(400).json({ error: t('Invitation has expired') });
       }
       res.json({
         email: invitation.email,
@@ -3093,8 +3110,8 @@ app.get('/api/invitations/:token', publicReadLimiter, [
 
 // POST Accept Invitation
 app.post('/api/invitations/:token/accept', publicReadLimiter, [
-  param('token').isLength({ min: 64, max: 64 }).withMessage('Invalid invitation token'),
-  body('password').isLength({ min: 8 }).withMessage('Password must be at least 8 characters')
+  param('token').isLength({ min: 64, max: 64 }).withMessage(t('Invalid invitation token')),
+  body('password').isLength({ min: 8 }).withMessage(t('Password must be at least 8 characters'))
 ], handleValidationErrors, async (req, res, next) => {
   const { token } = req.params;
   const { password } = req.body;
@@ -3106,20 +3123,20 @@ app.post('/api/invitations/:token/accept', publicReadLimiter, [
     async (err, invitation) => {
       if (err) return next(err);
       if (!invitation) {
-        return res.status(404).json({ error: 'Invitation not found' });
+        return res.status(404).json({ error: t('Invitation not found') });
       }
       if (invitation.accepted_at) {
-        return res.status(400).json({ error: 'Invitation has already been accepted' });
+        return res.status(400).json({ error: t('Invitation has already been accepted') });
       }
       if (new Date(invitation.expires_at) < new Date()) {
-        return res.status(400).json({ error: 'Invitation has expired' });
+        return res.status(400).json({ error: t('Invitation has expired') });
       }
       
       // Check if user already exists
       db.get("SELECT id FROM users WHERE email = ?", [invitation.email], async (err, existingUser) => {
         if (err) return next(err);
         if (existingUser) {
-          return res.status(400).json({ error: 'User with this email already exists' });
+          return res.status(400).json({ error: t('User with this email already exists') });
         }
         
         // Create user
@@ -3191,7 +3208,7 @@ app.post('/api/invitations/:token/accept', publicReadLimiter, [
 // GET List all invitations for organization
 app.get('/api/admin/invitations', requireAuth, requireRole('owner'), apiLimiter, (req, res, next) => {
   if (!req.user.organisationId) {
-    return res.status(401).json({ error: 'Unauthorized' });
+    return res.status(401).json({ error: t('Unauthorized') });
   }
 
   db.all(
@@ -3225,10 +3242,10 @@ app.get('/api/admin/invitations', requireAuth, requireRole('owner'), apiLimiter,
 
 // DELETE Cancel invitation
 app.delete('/api/admin/invitations/:invitationId', requireAuth, requireRole('owner'), apiLimiter, csrfProtection, [
-  param('invitationId').isUUID().withMessage('Invalid invitation ID')
+  param('invitationId').isUUID().withMessage(t('Invalid invitation ID'))
 ], handleValidationErrors, async (req, res, next) => {
   if (!req.user.organisationId) {
-    return res.status(401).json({ error: 'Unauthorized' });
+    return res.status(401).json({ error: t('Unauthorized') });
   }
 
   const { invitationId } = req.params;
@@ -3247,12 +3264,12 @@ app.delete('/api/admin/invitations/:invitationId', requireAuth, requireRole('own
     });
 
     if (!invitation) {
-      return res.status(404).json({ error: 'Invitation not found' });
+      return res.status(404).json({ error: t('Invitation not found') });
     }
 
     // Don't allow deletion of accepted invitations (for audit trail)
     if (invitation.accepted_at) {
-      return res.status(400).json({ error: 'Cannot delete accepted invitation' });
+      return res.status(400).json({ error: t('Cannot delete accepted invitation') });
     }
 
     // Log audit before deletion
@@ -3282,10 +3299,10 @@ app.delete('/api/admin/invitations/:invitationId', requireAuth, requireRole('own
 
 // POST Retry sending failed invitation
 app.post('/api/admin/invitations/:invitationId/retry', requireAuth, requireRole('owner'), apiLimiter, csrfProtection, [
-  param('invitationId').isUUID().withMessage('Invalid invitation ID')
+  param('invitationId').isUUID().withMessage(t('Invalid invitation ID'))
 ], handleValidationErrors, async (req, res, next) => {
   if (!req.user.organisationId) {
-    return res.status(401).json({ error: 'Unauthorized' });
+    return res.status(401).json({ error: t('Unauthorized') });
   }
 
   const { invitationId } = req.params;
@@ -3307,17 +3324,17 @@ app.post('/api/admin/invitations/:invitationId/retry', requireAuth, requireRole(
     });
 
     if (!invitation) {
-      return res.status(404).json({ error: 'Invitation not found' });
+      return res.status(404).json({ error: t('Invitation not found') });
     }
 
     // Only allow retry for failed or pending invitations
     if (invitation.status !== 'failed' && invitation.status !== 'pending') {
-      return res.status(400).json({ error: `Cannot retry invitation with status: ${invitation.status}` });
+      return res.status(400).json({ error: t('Cannot retry invitation with status: {status}', { status: invitation.status }) });
     }
 
     // Check if expired
     if (new Date(invitation.expires_at) < new Date()) {
-      return res.status(400).json({ error: 'Invitation has expired. Please delete and create a new one.' });
+      return res.status(400).json({ error: t('Invitation has expired. Please delete and create a new one.') });
     }
 
     // Attempt to send email. Without SMTP the invitation stays 'pending' rather than 'sent'.
@@ -3328,18 +3345,18 @@ app.post('/api/admin/invitations/:invitationId/retry', requireAuth, requireRole(
       if (emailTransporter) {
         const invitationUrl = `${APP_URL}/invite/${invitation.token}`;
         const emailHtml = `
-          <h2>You've been invited to join ${invitation.org_name}</h2>
-          <p>You've been invited to join ${invitation.org_name} on Swiish. Click the link below to accept the invitation and create your account.</p>
-          <p><a href="${invitationUrl}" style="background-color: #4f46e5; color: white; padding: 10px 20px; text-decoration: none; border-radius: 5px; display: inline-block;">Accept Invitation</a></p>
-          <p>This invitation will expire in 7 days.</p>
-          <p>If you didn't expect this invitation, you can safely ignore this email.</p>
+          <h2>${t("You've been invited to join {org}", { org: invitation.org_name })}</h2>
+          <p>${t("You've been invited to join {org} on the digital business card platform. Click the link below to accept the invitation and create your account.", { org: invitation.org_name })}</p>
+          <p><a href="${invitationUrl}" style="background-color: #4f46e5; color: white; padding: 10px 20px; text-decoration: none; border-radius: 5px; display: inline-block;">${t('Accept Invitation')}</a></p>
+          <p>${t('This invitation will expire in 7 days.')}</p>
+          <p>${t("If you didn't expect this invitation, you can safely ignore this email.")}</p>
         `;
-        const emailText = `You've been invited to join ${invitation.org_name} on Swiish. Visit ${invitationUrl} to accept the invitation. This invitation expires in 7 days.`;
+        const emailText = t("You've been invited to join {org}. Visit {url} to accept the invitation. This invitation expires in 7 days.", { org: invitation.org_name, url: invitationUrl });
 
         await emailTransporter.sendMail({
           from: SMTP_FROM,
           to: invitation.email,
-          subject: `Invitation to join ${invitation.org_name} on Swiish`,
+          subject: t('Invitation to join {org}', { org: invitation.org_name }),
           text: emailText,
           html: emailHtml
         });
@@ -3375,8 +3392,8 @@ app.post('/api/admin/invitations/:invitationId/retry', requireAuth, requireRole(
     res.json({
       success: emailStatus === 'sent',
       status: emailStatus,
-      ...(emailStatus === 'pending' && { error: 'SMTP is not configured, so no email was sent.' }),
-      ...(emailStatus === 'failed' && { error: 'Email failed to send. Please check SMTP configuration.' })
+      ...(emailStatus === 'pending' && { error: t('SMTP is not configured, so no email was sent.') }),
+      ...(emailStatus === 'failed' && { error: t('Email failed to send. Please check SMTP configuration.') })
     });
 
   } catch (err) {
@@ -3402,7 +3419,7 @@ app.post('/api/auth/forgot-password', apiLimiter, [
     
     // Always return success (don't reveal if email exists)
     if (!user) {
-      return res.json({ success: true, message: 'If an account exists with this email, a password reset link has been sent' });
+      return res.json({ success: true, message: t('If an account exists with this email, a password reset link has been sent') });
     }
     
     // Generate secure token
@@ -3428,20 +3445,20 @@ app.post('/api/auth/forgot-password', apiLimiter, [
           // Send password reset email
           const resetUrl = `${APP_URL}/reset-password/${token}`;
           const emailHtml = `
-            <h2>Password Reset Request</h2>
-            <p>You requested to reset your password for your Swiish account. Click the link below to reset your password:</p>
-            <p><a href="${resetUrl}" style="background-color: #4f46e5; color: white; padding: 10px 20px; text-decoration: none; border-radius: 5px; display: inline-block;">Reset Password</a></p>
-            <p>This link will expire in 1 hour.</p>
-            <p>If you didn't request a password reset, you can safely ignore this email.</p>
+            <h2>${t('Password Reset Request')}</h2>
+            <p>${t('You requested to reset your password for your account. Click the link below to reset your password:')}</p>
+            <p><a href="${resetUrl}" style="background-color: #4f46e5; color: white; padding: 10px 20px; text-decoration: none; border-radius: 5px; display: inline-block;">${t('Reset Password')}</a></p>
+            <p>${t('This link will expire in 1 hour.')}</p>
+            <p>${t("If you didn't request a password reset, you can safely ignore this email.")}</p>
           `;
-          const emailText = `You requested to reset your password. Visit ${resetUrl} to reset it. This link expires in 1 hour.`;
+          const emailText = t('You requested to reset your password. Visit {url} to reset it. This link expires in 1 hour.', { url: resetUrl });
           
           try {
             if (emailTransporter) {
               await emailTransporter.sendMail({
                 from: SMTP_FROM,
                 to: emailLower,
-                subject: 'Reset your Swiish password',
+                subject: t('Reset your password'),
                 text: emailText,
                 html: emailHtml
               });
@@ -3451,7 +3468,7 @@ app.post('/api/auth/forgot-password', apiLimiter, [
             // Don't fail the request if email fails
           }
           
-          res.json({ success: true, message: 'If an account exists with this email, a password reset link has been sent' });
+          res.json({ success: true, message: t('If an account exists with this email, a password reset link has been sent') });
         }
       );
     });
@@ -3460,8 +3477,8 @@ app.post('/api/auth/forgot-password', apiLimiter, [
 
 // POST Reset Password (with token)
 app.post('/api/auth/reset-password', apiLimiter, [
-  body('token').isLength({ min: 64, max: 64 }).withMessage('Invalid reset token'),
-  body('password').isLength({ min: 8 }).withMessage('Password must be at least 8 characters')
+  body('token').isLength({ min: 64, max: 64 }).withMessage(t('Invalid reset token')),
+  body('password').isLength({ min: 8 }).withMessage(t('Password must be at least 8 characters'))
 ], handleValidationErrors, async (req, res, next) => {
   const { token, password } = req.body;
   
@@ -3472,13 +3489,13 @@ app.post('/api/auth/reset-password', apiLimiter, [
     async (err, resetToken) => {
       if (err) return next(err);
       if (!resetToken) {
-        return res.status(400).json({ error: 'Invalid or expired reset token' });
+        return res.status(400).json({ error: t('Invalid or expired reset token') });
       }
       if (resetToken.used_at) {
-        return res.status(400).json({ error: 'This reset token has already been used' });
+        return res.status(400).json({ error: t('This reset token has already been used') });
       }
       if (new Date(resetToken.expires_at) < new Date()) {
-        return res.status(400).json({ error: 'Reset token has expired' });
+        return res.status(400).json({ error: t('Reset token has expired') });
       }
       
       // Hash new password
@@ -3501,7 +3518,7 @@ app.post('/api/auth/reset-password', apiLimiter, [
                 // Don't fail the request
               }
               
-              res.json({ success: true, message: 'Password has been reset successfully' });
+              res.json({ success: true, message: t('Password has been reset successfully') });
             }
           );
         }
@@ -3512,11 +3529,11 @@ app.post('/api/auth/reset-password', apiLimiter, [
 
 // POST Change Password (when logged in)
 app.post('/api/auth/change-password', requireAuth, apiLimiter, csrfProtection, [
-  body('currentPassword').notEmpty().withMessage('Current password is required'),
-  body('newPassword').isLength({ min: 8 }).withMessage('New password must be at least 8 characters')
+  body('currentPassword').notEmpty().withMessage(t('Current password is required')),
+  body('newPassword').isLength({ min: 8 }).withMessage(t('New password must be at least 8 characters'))
 ], handleValidationErrors, async (req, res, next) => {
   if (!req.user.id) {
-    return res.status(401).json({ error: 'Unauthorized' });
+    return res.status(401).json({ error: t('Unauthorized') });
   }
   
   const { currentPassword, newPassword } = req.body;
@@ -3525,13 +3542,13 @@ app.post('/api/auth/change-password', requireAuth, apiLimiter, csrfProtection, [
   db.get("SELECT password_hash FROM users WHERE id = ?", [req.user.id], async (err, user) => {
     if (err) return next(err);
     if (!user) {
-      return res.status(404).json({ error: 'User not found' });
+      return res.status(404).json({ error: t('User not found') });
     }
     
     // Verify current password
     const passwordMatch = await bcrypt.compare(currentPassword, user.password_hash);
     if (!passwordMatch) {
-      return res.status(401).json({ error: 'Current password is incorrect' });
+      return res.status(401).json({ error: t('Current password is incorrect') });
     }
     
     // Hash new password
@@ -3543,7 +3560,7 @@ app.post('/api/auth/change-password', requireAuth, apiLimiter, csrfProtection, [
       [passwordHash, req.user.id],
       (err) => {
         if (err) return next(err);
-        res.json({ success: true, message: 'Password has been changed successfully' });
+        res.json({ success: true, message: t('Password has been changed successfully') });
       }
     );
   });
@@ -3554,17 +3571,17 @@ app.post('/api/auth/change-password', requireAuth, apiLimiter, csrfProtection, [
 // POST Send Verification Email
 app.post('/api/auth/send-verification', requireAuth, apiLimiter, csrfProtection, async (req, res, next) => {
   if (!req.user.id) {
-    return res.status(401).json({ error: 'Unauthorized' });
+    return res.status(401).json({ error: t('Unauthorized') });
   }
   
   // Get user email
   db.get("SELECT email, email_verified FROM users WHERE id = ?", [req.user.id], async (err, user) => {
     if (err) return next(err);
     if (!user) {
-      return res.status(404).json({ error: 'User not found' });
+      return res.status(404).json({ error: t('User not found') });
     }
     if (user.email_verified) {
-      return res.status(400).json({ error: 'Email is already verified' });
+      return res.status(400).json({ error: t('Email is already verified') });
     }
     
     // Check for existing unused verification token
@@ -3574,7 +3591,7 @@ app.post('/api/auth/send-verification', requireAuth, apiLimiter, csrfProtection,
       async (err, existingToken) => {
         if (err) return next(err);
         if (existingToken) {
-          return res.status(400).json({ error: 'Verification email already sent. Please check your email or wait before requesting another.' });
+          return res.status(400).json({ error: t('Verification email already sent. Please check your email or wait before requesting another.') });
         }
         
         // Generate verification token
@@ -3593,30 +3610,30 @@ app.post('/api/auth/send-verification', requireAuth, apiLimiter, csrfProtection,
             // Send verification email
             const verifyUrl = `${APP_URL}/verify-email/${token}`;
             const emailHtml = `
-              <h2>Verify Your Email Address</h2>
-              <p>Please verify your email address by clicking the link below:</p>
-              <p><a href="${verifyUrl}" style="background-color: #4f46e5; color: white; padding: 10px 20px; text-decoration: none; border-radius: 5px; display: inline-block;">Verify Email</a></p>
-              <p>This link will expire in 7 days.</p>
-              <p>If you didn't create an account, you can safely ignore this email.</p>
+              <h2>${t('Verify Your Email Address')}</h2>
+              <p>${t('Please verify your email address by clicking the link below:')}</p>
+              <p><a href="${verifyUrl}" style="background-color: #4f46e5; color: white; padding: 10px 20px; text-decoration: none; border-radius: 5px; display: inline-block;">${t('Verify Email')}</a></p>
+              <p>${t('This link will expire in 7 days.')}</p>
+              <p>${t("If you didn't create an account, you can safely ignore this email.")}</p>
             `;
-            const emailText = `Please verify your email address by visiting ${verifyUrl}. This link expires in 7 days.`;
+            const emailText = t('Please verify your email address by visiting {url}. This link expires in 7 days.', { url: verifyUrl });
             
             try {
               if (emailTransporter) {
                 await emailTransporter.sendMail({
                   from: SMTP_FROM,
                   to: user.email,
-                  subject: 'Verify your Swiish email address',
+                  subject: t('Verify your email address'),
                   text: emailText,
                   html: emailHtml
                 });
               }
             } catch (emailErr) {
               console.error('Failed to send verification email:', emailErr);
-              return res.status(500).json({ error: 'Failed to send verification email' });
+              return res.status(500).json({ error: t('Failed to send verification email') });
             }
             
-            res.json({ success: true, message: 'Verification email sent' });
+            res.json({ success: true, message: t('Verification email sent') });
           }
         );
       }
@@ -3626,7 +3643,7 @@ app.post('/api/auth/send-verification', requireAuth, apiLimiter, csrfProtection,
 
 // GET Verify Email (with token)
 app.get('/api/auth/verify-email/:token', publicReadLimiter, [
-  param('token').isLength({ min: 64, max: 64 }).withMessage('Invalid verification token')
+  param('token').isLength({ min: 64, max: 64 }).withMessage(t('Invalid verification token'))
 ], handleValidationErrors, (req, res, next) => {
   const { token } = req.params;
   
@@ -3637,16 +3654,16 @@ app.get('/api/auth/verify-email/:token', publicReadLimiter, [
     (err, verificationToken) => {
       if (err) return next(err);
       if (!verificationToken) {
-        return res.status(400).json({ error: 'Invalid or expired verification token' });
+        return res.status(400).json({ error: t('Invalid or expired verification token') });
       }
       if (verificationToken.verified_at) {
         // Verification links are commonly opened more than once (refreshes, link
         // scanners, or StrictMode double effects). Treat that as success so the
         // landing page does not show an error for an already-verified address.
-        return res.json({ success: true, message: 'Email is already verified' });
+        return res.json({ success: true, message: t('Email is already verified') });
       }
       if (new Date(verificationToken.expires_at) < new Date()) {
-        return res.status(400).json({ error: 'Verification token has expired' });
+        return res.status(400).json({ error: t('Verification token has expired') });
       }
       
       // Mark email as verified
@@ -3666,7 +3683,7 @@ app.get('/api/auth/verify-email/:token', publicReadLimiter, [
                 // Don't fail the request
               }
               
-              res.json({ success: true, message: 'Email verified successfully' });
+              res.json({ success: true, message: t('Email verified successfully') });
             }
           );
         }
@@ -3689,8 +3706,8 @@ app.get('/manifest/:slug.json', publicReadLimiter, [
 
   // Load base manifest from disk (fallback if needed)
   let baseManifest = {
-    short_name: 'Swiish',
-    name: 'Swiish',
+    short_name: t('Business card'),
+    name: t('Business card'),
     start_url: '.',
     display: 'standalone',
     background_color: '#020617',
@@ -3731,13 +3748,13 @@ app.get('/manifest/:slug.json', publicReadLimiter, [
     if (err) return next(err);
     
     if (!row) {
-      return res.status(404).json({ error: 'Card not found' });
+      return res.status(404).json({ error: t('Card not found') });
     }
 
     // Use the actual card slug for icon generation (not the short code or org slug)
     const cardSlug = row.slug;
     
-    let cardName = 'Swiish Card';
+    let cardName = t('Business card');
     if (row && row.data) {
       try {
         const parsed = JSON.parse(row.data);
@@ -3873,7 +3890,7 @@ app.get('/api/admin/logs', requireAuth, apiLimiter, (req, res, next) => {
 // QR Code Generation Endpoint
 // GET: accepts slug or short code, generates QR with short code URL
 app.get('/api/qr/:identifier', publicReadLimiter, [
-  param('identifier').trim().matches(/^[a-zA-Z0-9-]+$/).withMessage('Invalid identifier')
+  param('identifier').trim().matches(/^[a-zA-Z0-9-]+$/).withMessage(t('Invalid identifier'))
 ], handleValidationErrors, async (req, res, next) => {
   try {
     const identifier = req.params.identifier;
@@ -3926,7 +3943,7 @@ app.get('/api/qr/:identifier', publicReadLimiter, [
 // POST: optionally accept a rich payload to encode in the QR,
 // falling back to the card short code URL if payload is missing/invalid.
 app.post('/api/qr/:identifier', publicReadLimiter, [
-  param('identifier').trim().matches(/^[a-zA-Z0-9-]+$/).withMessage('Invalid identifier'),
+  param('identifier').trim().matches(/^[a-zA-Z0-9-]+$/).withMessage(t('Invalid identifier')),
   body('payload')
     .optional()
     .isString()
@@ -4048,7 +4065,7 @@ async function injectMetaTags(html, cardIdentifier, displayIdentifier) {
     // Privacy Leak Fix: "Block Robots" mode completely hides user identity
     if (privacy.blockRobots) {
       const robotsMeta = `
-        <title>Private Card</title>
+        <title>${t('Private Card')}</title>
         <meta name="robots" content="noindex, nofollow">
         <meta name="googlebot" content="noindex, nofollow">
       `;
@@ -4061,7 +4078,7 @@ async function injectMetaTags(html, cardIdentifier, displayIdentifier) {
     // Privacy Check: Don't expose preview for cards requiring interaction
     if (privacy.requireInteraction || privacy.clientSideObfuscation) {
       const privateMeta = `
-        <title>Card Preview</title>
+        <title>${t('Card Preview')}</title>
         <meta name="robots" content="noindex, follow">
       `;
       // Remove existing title tag to prevent duplicates
@@ -4075,7 +4092,7 @@ async function injectMetaTags(html, cardIdentifier, displayIdentifier) {
     const title = escapeXml(cardData.personal?.title || '');
     const company = escapeXml(cardData.personal?.company || '');
     const fullName = `${firstName} ${lastName}`.trim();
-    const description = title ? `${title} at ${company}` : company || 'Digital Business Card';
+    const description = title ? t('{title} at {company}', { title, company }) : company || t('Digital Business Card');
 
     // Construct preview image URL with cache-busting timestamp
     // Use short_code if available (globally unique), otherwise use the identifier
@@ -4088,7 +4105,7 @@ async function injectMetaTags(html, cardIdentifier, displayIdentifier) {
     const cardUrl = `${APP_URL}/${displayIdentifier}`;
 
     const metaTags = `
-        <title>${fullName} - Digital Business Card</title>
+        <title>${t('{name} - Digital Business Card', { name: fullName })}</title>
         <meta name="description" content="${description}">
         <meta property="og:url" content="${escapeXml(cardUrl)}">
         <meta property="og:title" content="${fullName}">
@@ -4119,7 +4136,7 @@ async function injectMetaTags(html, cardIdentifier, displayIdentifier) {
 app.get('*', publicReadLimiter, async (req, res, next) => {
   // Don't serve index.html for static assets or API routes
   if (req.path.startsWith('/static/') || req.path.startsWith('/api/') || req.path.startsWith('/uploads/') || req.path.startsWith('/manifest/') || req.path.startsWith('/icons/')) {
-    return res.status(404).json({ error: 'Not found' });
+    return res.status(404).json({ error: t('Not found') });
   }
 
   try {
@@ -4174,7 +4191,7 @@ app.get('*', publicReadLimiter, async (req, res, next) => {
   } catch (err) {
     // If file doesn't exist or can't be read, return 404
     if (err.code === 'ENOENT') {
-      return res.status(404).json({ error: 'Not found' });
+      return res.status(404).json({ error: t('Not found') });
     }
     next(err);
   }
@@ -4286,7 +4303,7 @@ async function seedDemoData() {
     const settings = [
       { key: 'default_organisation', value: 'Demon Straight' },
       { key: 'theme_colors', value: JSON.stringify(getDefaultThemeColors()) },
-      { key: 'theme_variant', value: 'swiish' },
+      { key: 'theme_variant', value: DEFAULT_THEME_VARIANT },
       { key: 'allow_theme_customisation', value: '1' },
       { key: 'allow_image_customisation', value: '1' },
       { key: 'allow_links_customisation', value: '1' },

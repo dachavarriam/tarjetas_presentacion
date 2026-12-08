@@ -3,7 +3,11 @@ import ReactDOM from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
 import './index.css';
 import App from './App';
-const swiishTheme = require('./theme/swiish');
+const tasTheme = require('./theme/tas');
+const { LANG } = require('./i18n');
+
+// Idioma del documento (REACT_APP_LANG, 'es' por defecto)
+document.documentElement.lang = LANG;
 
 // Helper to convert camelCase to kebab-case
 const toKebabCase = (str) => str.replace(/([A-Z])/g, (match) => '-' + match).toLowerCase();
@@ -47,8 +51,8 @@ const initializeThemeVars = (theme) => {
     theme.textures?.card?.dark ? `url(${theme.textures.card.dark})` : 'none');
 };
 
-// Initialize with swiish theme before rendering
-initializeThemeVars(swiishTheme);
+// Initialize with the default (TAS) theme before rendering
+initializeThemeVars(tasTheme);
 
 // Design Token Annotation System
 // Automatically adds data-theme-* attributes to elements based on their Tailwind classes
