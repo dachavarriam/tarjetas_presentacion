@@ -1780,7 +1780,7 @@ app.get('/api/cards/short/:shortCode', cardReadLimiter, (req, res, next) => {
     }
     if (!row) {
       log(`[API] Short code not found in database: ${shortCode}`);
-      return res.status(404).json({ error: "Card not found" });
+      return res.status(404).json({ error: t("Card not found") });
     }
     try {
       const cardData = JSON.parse(row.data);
@@ -1942,7 +1942,7 @@ app.get('/api/cards/:orgSlug/:cardSlug', cardReadLimiter, [
     }
     if (!org) {
       log(`[API] Organization not found: ${orgSlug}`);
-      return res.status(404).json({ error: "Card not found" }); // Generic 404, no info leakage
+      return res.status(404).json({ error: t("Card not found") }); // Generic 404, no info leakage
     }
     
     log(`[API] Organization found (id: ${org.id}), querying card...`);
@@ -1960,7 +1960,7 @@ app.get('/api/cards/:orgSlug/:cardSlug', cardReadLimiter, [
       }
       if (!row) {
         log(`[API] Card not found: ${cardSlug} in org ${orgSlug}`);
-        return res.status(404).json({ error: "Card not found" });
+        return res.status(404).json({ error: t("Card not found") });
       }
       try {
         const cardData = JSON.parse(row.data);
@@ -1985,7 +1985,7 @@ app.get('/api/cards/:slug', cardReadLimiter, [
   // DEPRECATED: Use /api/cards/:orgSlug/:cardSlug or /api/cards/short/:shortCode instead
   db.get("SELECT data, short_code FROM cards WHERE slug = ? LIMIT 1", [slug], (err, row) => {
     if (err) return next(err);
-    if (!row) return res.status(404).json({ error: "Card not found" });
+    if (!row) return res.status(404).json({ error: t("Card not found") });
     try {
       const cardData = JSON.parse(row.data);
       // Include short_code in response for frontend QR generation
@@ -3918,7 +3918,7 @@ app.get('/api/qr/:identifier', publicReadLimiter, [
       db.get("SELECT short_code FROM cards WHERE slug = ? LIMIT 1", [slug], async (err, row) => {
         if (err) return next(err);
         if (!row || !row.short_code) {
-          return res.status(404).json({ error: "Card not found" });
+          return res.status(404).json({ error: t("Card not found") });
         }
         cardUrl = `${baseUrl}/${row.short_code}`;
         
@@ -3967,7 +3967,7 @@ app.post('/api/qr/:identifier', publicReadLimiter, [
       db.get("SELECT short_code FROM cards WHERE slug = ? LIMIT 1", [slug], async (err, row) => {
         if (err) return next(err);
         if (!row || !row.short_code) {
-          return res.status(404).json({ error: "Card not found" });
+          return res.status(404).json({ error: t("Card not found") });
         }
         cardUrl = `${baseUrl}/${row.short_code}`;
         
