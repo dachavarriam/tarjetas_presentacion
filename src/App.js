@@ -24,6 +24,7 @@ import { ContactForm, DisabledCard } from './vendedor/ContactForm';
 import { TrustPublic, TrustEditor } from './vendedor/TrustSections';
 import { SalesEditor } from './vendedor/Herramientas';
 import { ContactsView, StatsView } from './vendedor/PanelViews';
+import { PrivacyPage } from './vendedor/Privacidad';
 
 const API_ENDPOINT = '/api';
 const APP_VERSION = require('../package.json').version; // Automatically read from package.json
@@ -41,6 +42,20 @@ function Credito({ className = '' }) {
       className={`text-xs text-text-muted dark:text-text-muted-dark opacity-70 hover:opacity-100 hover:underline ${className}`}
     >
       {t('Powered by Swiish')}
+    </a>
+  );
+}
+
+// Enlace discreto al aviso de privacidad (pie de la tarjeta pública)
+function PrivacyLink({ className = '' }) {
+  return (
+    <a
+      href="/privacidad"
+      target="_blank"
+      rel="noopener noreferrer"
+      className={`text-xs text-text-muted dark:text-text-muted-dark opacity-70 hover:opacity-100 hover:underline ${className}`}
+    >
+      {t('Privacy')}
     </a>
   );
 }
@@ -695,7 +710,7 @@ export default function App() {
     const pathParts = initialPath.substring(1).split('/').filter(p => p);
     const isShortCode = pathParts.length === 1 && /^[a-zA-Z0-9]{7}$/.test(pathParts[0]) && pathParts[0] !== 'account';
     const isOrgScoped = pathParts.length === 2 && pathParts[0] && pathParts[1] && !initialPath.startsWith('/reset-password/') && !initialPath.startsWith('/verify-email/');
-    const isPublicRoute = isShortCode || isOrgScoped || (pathParts.length === 1 && pathParts[0] && !initialPath.startsWith('/people') && !initialPath.startsWith('/login') && !initialPath.startsWith('/setup') && !initialPath.startsWith('/settings') && !initialPath.startsWith('/users') && !initialPath.startsWith('/cards') && !initialPath.startsWith('/contacts') && !initialPath.startsWith('/stats') && initialPath !== '/forgot-password' && !initialPath.startsWith('/reset-password/') && !initialPath.startsWith('/verify-email/') && initialPath !== '/account' && initialPath !== '/');
+    const isPublicRoute = isShortCode || isOrgScoped || (pathParts.length === 1 && pathParts[0] && !initialPath.startsWith('/people') && !initialPath.startsWith('/login') && !initialPath.startsWith('/setup') && !initialPath.startsWith('/settings') && !initialPath.startsWith('/users') && !initialPath.startsWith('/cards') && !initialPath.startsWith('/contacts') && !initialPath.startsWith('/stats') && initialPath !== '/privacidad' && initialPath !== '/forgot-password' && !initialPath.startsWith('/reset-password/') && !initialPath.startsWith('/verify-email/') && initialPath !== '/account' && initialPath !== '/');
     return isPublicRoute ? 'public-loading' : 'loading';
   }); 
   const [data, setData] = useState(() => getDefaultTemplate(null));
@@ -968,7 +983,7 @@ const [settings, setSettings] = useState({
     const pathParts = path.substring(1).split('/').filter(p => p);
     const isShortCode = pathParts.length === 1 && /^[a-zA-Z0-9]{7}$/.test(pathParts[0]) && pathParts[0] !== 'account';
     const isOrgScoped = pathParts.length === 2 && pathParts[0] && pathParts[1] && !path.startsWith('/reset-password/') && !path.startsWith('/verify-email/');
-    const isPublicRoute = isShortCode || isOrgScoped || (pathParts.length === 1 && pathParts[0] && !path.startsWith('/people') && !path.startsWith('/login') && !path.startsWith('/setup') && !path.startsWith('/settings') && !path.startsWith('/users') && !path.startsWith('/cards') && !path.startsWith('/contacts') && !path.startsWith('/stats') && path !== '/forgot-password' && !path.startsWith('/reset-password/') && !path.startsWith('/verify-email/') && path !== '/account' && path !== '/');
+    const isPublicRoute = isShortCode || isOrgScoped || (pathParts.length === 1 && pathParts[0] && !path.startsWith('/people') && !path.startsWith('/login') && !path.startsWith('/setup') && !path.startsWith('/settings') && !path.startsWith('/users') && !path.startsWith('/cards') && !path.startsWith('/contacts') && !path.startsWith('/stats') && path !== '/privacidad' && path !== '/forgot-password' && !path.startsWith('/reset-password/') && !path.startsWith('/verify-email/') && path !== '/account' && path !== '/');
     
     if (isPublicRoute) {
       // Don't interfere with public card routes - let PublicCardRoute handle it
@@ -2519,6 +2534,8 @@ const [settings, setSettings] = useState({
         <Route path="/cards" element={renderAdminViews()} />
         <Route path="/contacts" element={renderAdminViews()} />
         <Route path="/stats" element={renderAdminViews()} />
+        {/* Aviso de privacidad: público, sin login */}
+        <Route path="/privacidad" element={<PrivacyPage />} />
         <Route path="/" element={renderAdminViews()} />
         {/* Invitation acceptance route - must come before public card routes */}
         <Route path="/invite/:token" element={
@@ -2644,7 +2661,7 @@ function PublicCardRoute({ view, isPublicLoading, error, data, settings, darkMod
     return (
       <div className="min-h-screen bg-main dark:bg-main-dark bg-main-texture flex justify-center items-start lg:items-center p-0 lg:p-8">
         <div className="w-full max-w-md bg-card dark:bg-card-dark min-h-screen lg:min-h-0 lg:h-auto lg:rounded-page shadow-2xl overflow-hidden relative flex flex-col">
-          <DisabledCard data={data} footer={<Credito />} />
+          <DisabledCard data={data} footer={<div className="flex justify-center items-center gap-3"><Credito /><span className="text-xs opacity-40" aria-hidden="true">·</span><PrivacyLink /></div>} />
         </div>
       </div>
     );
@@ -3078,8 +3095,10 @@ END:VCARD`;
 
           {/* Crédito a Swiish */}
           <div className="bg-card dark:bg-card-dark text-center space-y-2 mt-[24px] mb-[12px]">
-            <div className="flex justify-center py-4">
+            <div className="flex justify-center items-center gap-3 py-4">
               <Credito />
+              <span className="text-xs opacity-40" aria-hidden="true">·</span>
+              <PrivacyLink />
             </div>
           </div>
         </div>
@@ -3460,8 +3479,10 @@ END:VCARD`;
 
         {/* Crédito a Swiish */}
         <div className="bg-card dark:bg-card-dark pb-4 text-center space-y-2 mt-auto lg:pb-4">
-          <div className="flex justify-center">
+          <div className="flex justify-center items-center gap-3">
             <Credito />
+            <span className="text-xs opacity-40" aria-hidden="true">·</span>
+            <PrivacyLink />
           </div>
         </div>
       </div>

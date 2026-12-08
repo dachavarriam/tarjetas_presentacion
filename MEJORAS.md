@@ -66,3 +66,10 @@ estadísticas, CSV, tarjeta desactivada, borrado de usuario, subida de PDF). El 
 - La API pública de una tarjeta desactivada no devuelve nombre, teléfono ni correo del vendedor (tampoco la vista previa, el manifiesto ni las metaetiquetas).
 - Si se **borra** el usuario, su tarjeta se borra (ON DELETE CASCADE original) y la URL deja de existir; sus contactos y estadísticas sí se conservan. Para que la URL siga mostrando "ya no está disponible", **desactivar** en lugar de borrar.
 - `share` está en la lista blanca de eventos pero la interfaz aún no lo dispara (reservado).
+
+## Aviso de privacidad (2026-12-08)
+- Ruta pública `/privacidad` (`src/vendedor/Privacidad.js`, texto de Lyra en `docs/aviso-privacidad.md`, sin etiquetas "A CONFIRMAR"). Datos variables por entorno: `PRIVACY_CONTACT_EMAIL`, `PRIVACY_ADDRESS`, `PRIVACY_UPDATED` (si faltan, texto neutro). El servidor los entrega en `/api/privacy-info`. `privacidad` quedó como slug reservado (no choca con códigos de 7 caracteres).
+- Formulario: casilla nueva y texto corto (opción A) con enlace al aviso en pestaña nueva; textos en `es.js`.
+- Consentimiento registrado: migración `20261208120000` agrega `consent_at` y `privacy_version` a `contacts` (constante `PRIVACY_VERSION` en `vendedor.js`; súbela cuando cambie el texto). Van en el CSV y en el webhook (`contact.consent_at`, `contact.privacy_version`). Contactos anteriores quedan en NULL.
+- Enlace "Privacidad" junto al crédito en el pie de la tarjeta pública y de la tarjeta desactivada.
+- Pendiente: Daniel debe definir las 3 variables, y el abogado revisar el texto (24 meses, 15 días hábiles, proveedores); el aviso está solo en español.

@@ -1362,7 +1362,7 @@ app.get('/api/auth/me', requireAuth, apiLimiter, (req, res, next) => {
 const RESERVED_SLUGS = new Set([
   'api', 'admin', 'cards', 'uploads', 'manifest', 'icons', 'static', 'invite', 'invitations',
   'login', 'logout', 'people', 'settings', 'setup', 'users', 'reset-password', 'verify-email',
-  'forgot-password', 'change-password', 'preview', 'qr', 'short', 'new', 'edit', 'profile', 'account', 'contacts', 'stats'
+  'forgot-password', 'change-password', 'preview', 'qr', 'short', 'new', 'edit', 'profile', 'account', 'contacts', 'stats', 'privacidad'
 ]);
 
 // Returns an error message if a new card may not claim this slug, otherwise null.
@@ -4229,7 +4229,10 @@ app.get('*', publicReadLimiter, async (req, res, next) => {
 
     // Pattern 1: Short code (7 characters exactly)
     const isShortCode = pathParts.length === 1 && /^[a-zA-Z0-9]{7}$/.test(pathParts[0]);
-    if (isShortCode) {
+    // /privacidad es una página del SPA (no una tarjeta): se sirve sin buscar tarjeta
+    if (pathParts.length === 1 && pathParts[0] === 'privacidad') {
+      // sin meta tags de tarjeta
+    } else if (isShortCode) {
       const shortCode = pathParts[0];
       html = await injectMetaTags(html, shortCode, shortCode);
     }

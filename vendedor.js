@@ -14,6 +14,9 @@ const validator = require('validator');
 const { body, param, query, validationResult } = require('express-validator');
 
 // --- Constantes ---------------------------------------------------------------------------
+// Versión del aviso de privacidad vigente (fecha en que cambió el texto). Se guarda con cada contacto.
+// Si se edita el aviso (src/vendedor/Privacidad.js), actualiza esta fecha.
+const PRIVACY_VERSION = '2026-12-08';
 
 // Eventos que la tarjeta pública puede registrar. 'contact_form' lo registra solo el servidor.
 const CLIENT_EVENT_TYPES = ['view', 'save_contact', 'whatsapp', 'call', 'email', 'link', 'share', 'qr', 'schedule'];
@@ -214,7 +217,9 @@ function registerVendedorRoutes(app, deps) {
           phone: c.phone || '',
           email: c.email || '',
           message: c.message || '',
-          consent: c.consent === 1
+          consent: c.consent === 1,
+          consent_at: c.consent_at || null,
+          privacy_version: c.privacy_version || null
         },
         seller: { name: c.seller_name || '', email: c.seller_email || '', slug: c.card_slug },
         organisation: { name: (orgRow && orgRow.name) || '', slug: (orgRow && orgRow.slug) || '' },
@@ -264,6 +269,16 @@ function registerVendedorRoutes(app, deps) {
     })
   ];
 
+  // Datos públicos del aviso de privacidad (vienen de variables de entorno; vacíos si no se definieron).
+  app.get('/api/privacy-info', publicReadLimiter, (req, res) => {
+    res.json({
+      contactEmail: clean(process.env.PRIVACY_CONTACT_EMAIL, 200),
+      address: clean(process.env.PRIVACY_ADDRESS, 300),
+      updated: clean(process.env.PRIVACY_UPDATED, 60),
+      version: PRIVACY_VERSION
+    });
+  });
+
   app.post('/api/cards/short/:shortCode/contact', contactLimiter, csrfProtection, contactValidation, handleValidationErrors, async (req, res, next) => {
     try {
       // Honeypot: un campo oculto que una persona no llena. Respondemos "ok" sin guardar nada.
@@ -280,11 +295,11 @@ function registerVendedorRoutes(app, deps) {
       const sellerEmail = clean(cardData.contact && cardData.contact.email, 200) || card.user_email;
       await dbRun(db, `
         INSERT INTO contacts (id, card_slug, short_code, user_id, organisation_id, seller_name, seller_email, assigned_to_org,
-                              name, company, phone, email, message, consent, webhook_status)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)`, [
+                              name, company, phone, email, message, consent, consent_at, privacy_version, webhook_status)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, CURRENT_TIMESTAMP, ?, ?)`, [
         id, card.slug, card.short_code, card.user_id, card.organisation_id, sellerName, sellerEmail, disabled ? 1 : 0,
         clean(req.body.name, 120), clean(req.body.company, 150), clean(req.body.phone, 40), clean(req.body.email, 200),
-        clean(req.body.message, 1000), webhookEnabled ? 'pending' : 'disabled'
+        clean(req.body.message, 1000), PRIVACY_VERSION, webhookEnabled ? 'pending' : 'disabled'
       ]);
       await recordEvent(card, 'contact_form', null);
 
@@ -327,12 +342,12 @@ function registerVendedorRoutes(app, deps) {
       if (!req.user.id) return res.status(401).json({ error: t('Unauthorized') });
       const scope = contactScope(req);
       const rows = await dbAll(db, `SELECT * FROM contacts WHERE ${scope.where} ORDER BY created_at DESC`, scope.params);
-      const header = ['fecha_utc', 'nombre', 'empresa', 'telefono', 'correo', 'mensaje', 'vendedor', 'correo_vendedor', 'tarjeta', 'asignado_a_organizacion', 'consentimiento', 'webhook', 'error_webhook'];
+      const header = ['fecha_utc', 'nombre', 'empresa', 'telefono', 'correo', 'mensaje', 'vendedor', 'correo_vendedor', 'tarjeta', 'asignado_a_organizacion', 'consentimiento', 'fecha_consentimiento_utc', 'version_aviso', 'webhook', 'error_webhook'];
       const lines = [header.map(csvCell).join(',')];
       rows.forEach(r => {
         lines.push([
           r.created_at, r.name, r.company, r.phone, r.email, r.message, r.seller_name, r.seller_email, r.card_slug,
-          r.assigned_to_org ? 'si' : 'no', r.consent ? 'si' : 'no', r.webhook_status, r.webhook_error
+          r.assigned_to_org ? 'si' : 'no', r.consent ? 'si' : 'no', r.consent_at, r.privacy_version, r.webhook_status, r.webhook_error
         ].map(csvCell).join(','));
       });
       res.set({

@@ -83,8 +83,15 @@ export function ContactForm({ shortCode, buttonColor, title, preview = false }) 
           </div>
           <label className="flex items-start gap-2 text-xs text-text-secondary dark:text-text-secondary-dark">
             <input type="checkbox" className="mt-0.5" checked={form.consent} onChange={set('consent')} />
-            <span>{t('I agree that TAS may contact me and store these details')}</span>
+            <span>{t('I authorise TAS to store my details and contact me about electronic security products and services')}</span>
           </label>
+          <p className="text-xs text-text-muted dark:text-text-muted-dark">
+            {t('Your details will only be used so TAS can contact you about your request. They are not sold or shared for third-party advertising. More information in our {link}.', { link: '\u0001' })
+              .split('\u0001')
+              .reduce((acc, part, i) => i === 0 ? [part] : [...acc, (
+                <a key="aviso" href="/privacidad" target="_blank" rel="noopener noreferrer" className="underline text-action dark:text-action-dark">{t('Privacy notice')}</a>
+              ), part], [])}
+          </p>
           {error && <p className="text-sm text-error dark:text-error-text-dark" role="alert">{error}</p>}
           <button
             type="submit"
