@@ -105,7 +105,7 @@ function sellerNameFromCard(cardData) {
 function registerVendedorRoutes(app, deps) {
   const {
     db, t, log, rateLimit, requireAuth, requireRole, apiLimiter, uploadLimiter, csrfProtection,
-    handleValidationErrors, multer, UPLOADS_DIR, validateFilePath, JWT_SECRET, APP_URL
+    handleValidationErrors, multer, UPLOADS_DIR, validateFilePath, JWT_SECRET, APP_URL, QRCode, publicReadLimiter
   } = deps;
 
   const WEBHOOK_URL = (process.env.CONTACT_WEBHOOK_URL || '').trim();
@@ -465,6 +465,24 @@ function registerVendedorRoutes(app, deps) {
         }, r.event_type, r.n);
       });
       res.json({ days, types: ALL_EVENT_TYPES, totals, cards: [...cards.values()], sellers: [...sellers.values()], scope: isOwner ? 'organisation' : 'user' });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  // ------------------------------------------------------------------------------------------
+  // QR como imagen PNG (firma de correo y fondo de Teams: necesitan una URL de imagen, no un data URL)
+  // ------------------------------------------------------------------------------------------
+  app.get('/api/qr-image/:code.png', publicReadLimiter, [
+    param('code').matches(SHORT_RE).withMessage(t('Invalid identifier')),
+    query('size').optional().isInt({ min: 100, max: 800 }).toInt()
+  ], handleValidationErrors, async (req, res, next) => {
+    try {
+      const png = await QRCode.toBuffer(`${APP_URL}/${req.params.code}`, {
+        errorCorrectionLevel: 'M', type: 'png', width: req.query.size || 300, margin: 1
+      });
+      res.set({ 'Content-Type': 'image/png', 'Cache-Control': 'public, max-age=86400' });
+      res.send(png);
     } catch (err) {
       next(err);
     }

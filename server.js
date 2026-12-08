@@ -2133,6 +2133,7 @@ app.post('/api/cards/:slug', requireAuth, apiLimiter, csrfProtection, [
     },
     // Mejoras para vendedores (ver vendedor.js)
     scheduleUrl: sanitizeHttpsUrl(req.body.scheduleUrl),
+    contactForm: req.body.contactForm !== false,
     documents: sanitizeDocuments(req.body.documents, t('Document')),
     certifications: sanitizeCertifications(req.body.certifications, sanitizeUploadUrl),
     projects: sanitizeProjects(req.body.projects, sanitizeUploadUrl),
@@ -4077,7 +4078,7 @@ app.post('/api/qr/:identifier', publicReadLimiter, [
 // Mejoras para vendedores: contactos, estadísticas, tarjeta desactivada y PDF (ver vendedor.js)
 vendedorApi = registerVendedorRoutes(app, {
   db, t, log, rateLimit, requireAuth, requireRole, apiLimiter, uploadLimiter, csrfProtection,
-  handleValidationErrors, multer, UPLOADS_DIR, validateFilePath, JWT_SECRET, APP_URL
+  handleValidationErrors, multer, UPLOADS_DIR, validateFilePath, JWT_SECRET, APP_URL, QRCode, publicReadLimiter
 });
 
 app.use(errorHandler);

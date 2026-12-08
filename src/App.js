@@ -18,6 +18,12 @@ import { DndContext, PointerSensor, closestCenter, useSensor, useSensors } from 
 import { SortableContext, verticalListSortingStrategy, useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { arrayMove } from '@dnd-kit/sortable';
+// Mejoras para vendedores (versión TAS): ver src/vendedor/
+import { trackEvent } from './vendedor/api';
+import { ContactForm, DisabledCard } from './vendedor/ContactForm';
+import { TrustPublic, TrustEditor } from './vendedor/TrustSections';
+import { SalesEditor } from './vendedor/Herramientas';
+import { ContactsView, StatsView } from './vendedor/PanelViews';
 
 const API_ENDPOINT = '/api';
 const APP_VERSION = require('../package.json').version; // Automatically read from package.json
@@ -311,7 +317,14 @@ const getDefaultTemplate = (settings) => ({
     whatsapp: true,  // ON by default
     email: true,  // ON by default
     call: true  // ON by default
-  }
+  },
+  // Vendedores: agenda, documentos, certificaciones, proyectos, formulario y estado de la tarjeta
+  scheduleUrl: '',
+  documents: [],
+  certifications: [],
+  projects: [],
+  contactForm: true,
+  disabled: false
 });
 
 // --- STYLES ---
@@ -682,7 +695,7 @@ export default function App() {
     const pathParts = initialPath.substring(1).split('/').filter(p => p);
     const isShortCode = pathParts.length === 1 && /^[a-zA-Z0-9]{7}$/.test(pathParts[0]) && pathParts[0] !== 'account';
     const isOrgScoped = pathParts.length === 2 && pathParts[0] && pathParts[1] && !initialPath.startsWith('/reset-password/') && !initialPath.startsWith('/verify-email/');
-    const isPublicRoute = isShortCode || isOrgScoped || (pathParts.length === 1 && pathParts[0] && !initialPath.startsWith('/people') && !initialPath.startsWith('/login') && !initialPath.startsWith('/setup') && !initialPath.startsWith('/settings') && !initialPath.startsWith('/users') && !initialPath.startsWith('/cards') && initialPath !== '/forgot-password' && !initialPath.startsWith('/reset-password/') && !initialPath.startsWith('/verify-email/') && initialPath !== '/account' && initialPath !== '/');
+    const isPublicRoute = isShortCode || isOrgScoped || (pathParts.length === 1 && pathParts[0] && !initialPath.startsWith('/people') && !initialPath.startsWith('/login') && !initialPath.startsWith('/setup') && !initialPath.startsWith('/settings') && !initialPath.startsWith('/users') && !initialPath.startsWith('/cards') && !initialPath.startsWith('/contacts') && !initialPath.startsWith('/stats') && initialPath !== '/forgot-password' && !initialPath.startsWith('/reset-password/') && !initialPath.startsWith('/verify-email/') && initialPath !== '/account' && initialPath !== '/');
     return isPublicRoute ? 'public-loading' : 'loading';
   }); 
   const [data, setData] = useState(() => getDefaultTemplate(null));
@@ -955,7 +968,7 @@ const [settings, setSettings] = useState({
     const pathParts = path.substring(1).split('/').filter(p => p);
     const isShortCode = pathParts.length === 1 && /^[a-zA-Z0-9]{7}$/.test(pathParts[0]) && pathParts[0] !== 'account';
     const isOrgScoped = pathParts.length === 2 && pathParts[0] && pathParts[1] && !path.startsWith('/reset-password/') && !path.startsWith('/verify-email/');
-    const isPublicRoute = isShortCode || isOrgScoped || (pathParts.length === 1 && pathParts[0] && !path.startsWith('/people') && !path.startsWith('/login') && !path.startsWith('/setup') && !path.startsWith('/settings') && !path.startsWith('/users') && !path.startsWith('/cards') && path !== '/forgot-password' && !path.startsWith('/reset-password/') && !path.startsWith('/verify-email/') && path !== '/account' && path !== '/');
+    const isPublicRoute = isShortCode || isOrgScoped || (pathParts.length === 1 && pathParts[0] && !path.startsWith('/people') && !path.startsWith('/login') && !path.startsWith('/setup') && !path.startsWith('/settings') && !path.startsWith('/users') && !path.startsWith('/cards') && !path.startsWith('/contacts') && !path.startsWith('/stats') && path !== '/forgot-password' && !path.startsWith('/reset-password/') && !path.startsWith('/verify-email/') && path !== '/account' && path !== '/');
     
     if (isPublicRoute) {
       // Don't interfere with public card routes - let PublicCardRoute handle it
@@ -1035,6 +1048,14 @@ const [settings, setSettings] = useState({
       });
     } else if (path === '/settings') {
       setView('admin-settings');
+      fetchCsrfToken();
+      checkAuth().then((authResult) => {
+        if (!authResult.isAuthenticated) {
+          navigate('/login', { replace: true });
+        }
+      });
+    } else if (path === '/contacts' || path === '/stats') {
+      setView(path === '/contacts' ? 'contacts' : 'stats');
       fetchCsrfToken();
       checkAuth().then((authResult) => {
         if (!authResult.isAuthenticated) {
@@ -1420,7 +1441,8 @@ const [settings, setSettings] = useState({
           allow_image_customisation: settingsData.allow_image_customisation !== false,
           allow_links_customisation: settingsData.allow_links_customisation !== false,
           allow_privacy_customisation: settingsData.allow_privacy_customisation !== false,
-          allow_send_details_customisation: settingsData.allow_send_details_customisation !== false
+          allow_send_details_customisation: settingsData.allow_send_details_customisation !== false,
+          allow_trust_customisation: settingsData.allow_trust_customisation !== false
         };
         
         // Set state and apply theme immediately (same pattern as fetchSettings)
@@ -2055,6 +2077,10 @@ const [settings, setSettings] = useState({
                      <Settings className="w-4 h-4" /> <span className="hidden sm:inline">{t('Organisation')}</span><span className="sm:hidden">{t('Org')}</span>
                    </button>
                  )}
+                 <button onClick={() => navigate('/contacts')} className="px-3 py-2 md:px-4 md:py-3 rounded-full font-medium text-text-secondary dark:text-text-secondary-dark bg-card dark:bg-card-dark border border-border dark:border-border-dark hover:bg-surface dark:hover:bg-surface-dark transition-colors whitespace-nowrap flex items-center gap-2 text-sm md:text-base">
+                   <Users className="w-4 h-4" />{' '}{t('Contacts')}</button>
+                 <button onClick={() => navigate('/stats')} className="px-3 py-2 md:px-4 md:py-3 rounded-full font-medium text-text-secondary dark:text-text-secondary-dark bg-card dark:bg-card-dark border border-border dark:border-border-dark hover:bg-surface dark:hover:bg-surface-dark transition-colors whitespace-nowrap flex items-center gap-2 text-sm md:text-base">
+                   <Eye className="w-4 h-4" />{' '}{t('Statistics')}</button>
                  {userRole === 'owner' && (
                    <button onClick={() => navigate('/users')} className="px-3 py-2 md:px-4 md:py-3 rounded-full font-medium text-text-secondary dark:text-text-secondary-dark bg-card dark:bg-card-dark border border-border dark:border-border-dark hover:bg-surface dark:hover:bg-surface-dark transition-colors whitespace-nowrap flex items-center gap-2 text-sm md:text-base">
                      <Users className="w-4 h-4" />{' '}{t('Users')}</button>
@@ -2145,7 +2171,7 @@ const [settings, setSettings] = useState({
                                     <Trash2 className="w-4 h-4" />
                                   </button>
                                   <div className="flex-1 flex flex-col text-left min-w-0">
-                                    <h3 className="font-bold text-text-primary dark:text-text-primary-dark text-base mb-0.5 truncate">{card.name}</h3>
+                                    <h3 className="font-bold text-text-primary dark:text-text-primary-dark text-base mb-0.5 truncate">{card.name}{card.disabled && <span className="ml-2 align-middle text-[10px] font-semibold px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300">{t('Deactivated')}</span>}</h3>
                                     {card.title && <p className="text-text-muted dark:text-text-muted-dark text-xs mb-1 truncate">{card.title}</p>}
                                     <div className="space-y-0.5">
                                       {card.shortCode && (
@@ -2417,6 +2443,9 @@ const [settings, setSettings] = useState({
             isSuccess={isSuccess}
             onLogout={userRole === 'member' ? handleLogout : undefined}
             onAccount={() => navigate('/account')}
+            onContacts={() => navigate('/contacts')}
+            onStats={() => navigate('/stats')}
+            userRole={userRole}
           />
           <VersionBadge />
           <Modal isOpen={modal.isOpen} onClose={closeModal} type={modal.type} title={modal.title} message={modal.message} onConfirm={modal.onConfirm} confirmText={modal.confirmText} cancelText={modal.cancelText} />
@@ -2437,6 +2466,24 @@ const [settings, setSettings] = useState({
             showConfirm={showConfirm}
           />
           <Modal isOpen={modal.isOpen} onClose={closeModal} type={modal.type} title={modal.title} message={modal.message} onConfirm={modal.onConfirm} confirmText={modal.confirmText} cancelText={modal.cancelText} />
+        </>
+      )}
+      {view === 'contacts' && (
+        <>
+          <ContactsView
+            isOwner={userRole === 'owner'}
+            onBack={() => { navigate(userRole === 'member' && cardList.length > 0 ? `/people/edit/${cardList[0].slug}` : '/people'); }}
+            showAlert={showAlert}
+          />
+          <Modal isOpen={modal.isOpen} onClose={closeModal} type={modal.type} title={modal.title} message={modal.message} onConfirm={modal.onConfirm} confirmText={modal.confirmText} cancelText={modal.cancelText} />
+        </>
+      )}
+      {view === 'stats' && (
+        <>
+          <StatsView
+            isOwner={userRole === 'owner'}
+            onBack={() => { navigate(userRole === 'member' && cardList.length > 0 ? `/people/edit/${cardList[0].slug}` : '/people'); }}
+          />
         </>
       )}
       {view === 'user-management' && (
@@ -2470,6 +2517,8 @@ const [settings, setSettings] = useState({
         <Route path="/settings" element={renderAdminViews()} />
         <Route path="/users" element={renderAdminViews()} />
         <Route path="/cards" element={renderAdminViews()} />
+        <Route path="/contacts" element={renderAdminViews()} />
+        <Route path="/stats" element={renderAdminViews()} />
         <Route path="/" element={renderAdminViews()} />
         {/* Invitation acceptance route - must come before public card routes */}
         <Route path="/invite/:token" element={
@@ -2591,6 +2640,16 @@ function PublicCardRoute({ view, isPublicLoading, error, data, settings, darkMod
   }
   
   // Show card when loaded
+  if (view === 'public-card' && data && data.personal && data._disabled) {
+    return (
+      <div className="min-h-screen bg-main dark:bg-main-dark bg-main-texture flex justify-center items-start lg:items-center p-0 lg:p-8">
+        <div className="w-full max-w-md bg-card dark:bg-card-dark min-h-screen lg:min-h-0 lg:h-auto lg:rounded-page shadow-2xl overflow-hidden relative flex flex-col">
+          <DisabledCard data={data} footer={<Credito />} />
+        </div>
+      </div>
+    );
+  }
+
   if (view === 'public-card' && data && data.personal) {
   return (
     <div className="min-h-screen bg-main dark:bg-main-dark bg-main-texture flex justify-center items-start lg:items-center p-0 lg:p-8">
@@ -2617,9 +2676,14 @@ function PublicCardRoute({ view, isPublicLoading, error, data, settings, darkMod
   );
 }
 
-function CardDisplay({ data, settings, darkMode, toggleDarkMode, showAlert }) {
+function CardDisplay({ data, settings, darkMode, toggleDarkMode, showAlert, isPreview = false }) {
   const { personal = {}, contact = {}, social = {}, images = {}, theme = { color: 'indigo' }, links = [], privacy = {}, sendDetails = {} } = data;
   const themeColor = settings?.theme_colors?.find(c => c.name === theme.color);
+  // Estadísticas: la vista previa del editor y la tarjeta sin código corto no registran nada
+  const track = (type) => { if (!isPreview) trackEvent(data._shortCode, type); };
+  useEffect(() => {
+    if (!isPreview) trackEvent(data._shortCode, 'view');
+  }, [data._shortCode, isPreview]);
   const [showQR, setShowQR] = useState(false);
   const [qrMode, setQrMode] = useState(() => {
     if (typeof navigator !== 'undefined') {
@@ -2895,6 +2959,7 @@ function CardDisplay({ data, settings, darkMode, toggleDarkMode, showAlert }) {
   }, [showQR, qrMode, qrSimpleDataUrl, qrRichDataUrl, personal, contact, social, images, theme, data]);
 
   const generateVCard = () => {
+    track('save_contact');
     const firstName = sanitizeText(personal.firstName || '');
     const lastName = sanitizeText(personal.lastName || '');
     const company = sanitizeText(personal.company || '');
@@ -3038,7 +3103,7 @@ END:VCARD`;
           <button onClick={toggleDarkMode} className="bg-white/30 dark:bg-black/30 backdrop-blur-md p-2.5 rounded-full text-white hover:bg-white/40 dark:hover:bg-black/40 transition-all border border-white/20 dark:border-white/10 shadow-sm">
             {darkMode ? <Sun className="w-5 h-5" /> : <Moon className="w-5 h-5" />}
           </button>
-          <button onClick={() => setShowQR(true)} className="bg-white/30 dark:bg-black/30 backdrop-blur-md p-2.5 rounded-full text-white hover:bg-white/40 dark:hover:bg-black/40 transition-all border border-white/20 dark:border-white/10 shadow-sm" aria-label={t('Show QR code')} title={t('Show QR code')}>
+          <button onClick={() => { setShowQR(true); track('qr'); }} className="bg-white/30 dark:bg-black/30 backdrop-blur-md p-2.5 rounded-full text-white hover:bg-white/40 dark:hover:bg-black/40 transition-all border border-white/20 dark:border-white/10 shadow-sm" aria-label={t('Show QR code')} title={t('Show QR code')}>
             <Share2 className="w-5 h-5" />
           </button>
           {shouldShowInstallButton && (
@@ -3209,6 +3274,7 @@ END:VCARD`;
                     href={useObfuscation ? '#' : `mailto:${emailValue}`}
                     data-email={useObfuscation ? emailData : undefined}
                     onClick={(e) => {
+                      track('email');
                       if (useObfuscation) {
                         e.preventDefault();
                         const actualEmail = deobfuscateContact(e.currentTarget.dataset.email);
@@ -3224,6 +3290,7 @@ END:VCARD`;
                     href={useObfuscation ? '#' : `tel:${phoneValue}`}
                     data-phone={useObfuscation ? phoneData : undefined}
                     onClick={(e) => {
+                      track('call');
                       if (useObfuscation) {
                         e.preventDefault();
                         const actualPhone = deobfuscateContact(e.currentTarget.dataset.phone);
@@ -3238,6 +3305,20 @@ END:VCARD`;
             );
           })()}
         </div>
+
+        {/* Agendar visita (URL de agenda del vendedor, solo https) */}
+        {/^https:\/\//i.test(data.scheduleUrl || '') && (
+          <a
+            href={data.scheduleUrl}
+            target="_blank"
+            rel="noreferrer"
+            onClick={() => track('schedule')}
+            className="mb-3 w-full flex items-center justify-center gap-2 py-4 rounded-full font-bold text-white shadow-lg transition-transform active:scale-[0.98]"
+            style={{ backgroundColor: themeColor?.buttonStyle || getButtonColor(theme.color, settings) }}
+          >
+            <Calendar className="w-5 h-5" />{t('Schedule a visit')}
+          </a>
+        )}
 
         {/* Send your details CTA */}
         {showSendDetailsBlock && (
@@ -3258,6 +3339,7 @@ END:VCARD`;
                     href={whatsappLink}
                     target="_blank"
                     rel="noreferrer"
+                    onClick={() => track('whatsapp')}
                     className="w-full flex items-center justify-center gap-2 py-3 rounded-full font-semibold bg-success dark:bg-success-dark text-white hover:bg-success-hover dark:hover:bg-success-hover-dark transition-colors"
                   >
                     <MessageCircle className="w-5 h-5" />{t('WhatsApp me your number')}</a>
@@ -3266,6 +3348,7 @@ END:VCARD`;
                 {showEmailSendOption && (
                   <a
                     href={emailLink}
+                    onClick={() => track('email')}
                     className="w-full flex items-center justify-center gap-2 py-3 rounded-full font-semibold bg-surface dark:bg-surface-dark text-text-primary dark:text-text-primary-dark hover:bg-surface dark:hover:bg-surface-dark transition-colors border border-border dark:border-border-dark"
                   >
                     <Mail className="w-5 h-5" />{t('Email me your details')}</a>
@@ -3274,6 +3357,7 @@ END:VCARD`;
                 {showDropCallOption && (
                   <a
                     href={dropCallLink}
+                    onClick={() => track('call')}
                     className="w-full flex items-center justify-center gap-2 py-3 rounded-full font-semibold bg-surface dark:bg-surface-dark text-text-primary dark:text-text-primary-dark hover:bg-surface dark:hover:bg-surface-dark transition-colors border border-border dark:border-border-dark"
                   >
                     <Phone className="w-5 h-5" />{t('Drop call me your number')}</a>
@@ -3284,6 +3368,12 @@ END:VCARD`;
             )}
           </div>
         )}
+
+        {data.contactForm !== false && (
+          <ContactForm shortCode={data._shortCode} preview={isPreview} buttonColor={themeColor?.buttonStyle} />
+        )}
+
+        <TrustPublic data={data} shortCode={data._shortCode} isPreview={isPreview} />
 
         {links.length > 0 && (
           <div className="flex flex-col gap-3 mb-8">
@@ -3296,6 +3386,7 @@ END:VCARD`;
                     href={link.url} 
                     target="_blank" 
                     rel="noreferrer"
+                    onClick={() => track('link')}
                     className="flex items-center p-4 rounded-input border transition-all active:scale-[0.99]"
                     style={{ 
                       color: color.linkStyle, 
@@ -3331,6 +3422,7 @@ END:VCARD`;
                   href={link.url} 
                   target="_blank" 
                   rel="noreferrer"
+                  onClick={() => track('link')}
                   className="flex items-center p-4 rounded-input border transition-all active:scale-[0.99] dark:border-border-dark"
                   style={{ color: getLinkColor(theme.color, settings) }}
                   onMouseEnter={(e) => {
@@ -3358,12 +3450,12 @@ END:VCARD`;
         )}
 
         <div className="grid grid-cols-4 gap-3 mb-8">
-           <SocialIcon url={contact.website} icon={Globe} label={t('Web')} themeColor={themeColor} />
-           <SocialIcon url={social.linkedin} icon={LinkedinIcon} label={t('LinkedIn')} themeColor={themeColor} />
-           <SocialIcon url={social.twitter} icon={TwitterIcon} label="X" themeColor={themeColor} />
-           <SocialIcon url={social.instagram} icon={InstagramIcon} label={t('Insta')} themeColor={themeColor} />
-           <SocialIcon url={social.github} icon={GithubIcon} label={t('Git')} themeColor={themeColor} />
-           <SocialIcon url={social.matrix} icon={MatrixIcon} label="Matrix" themeColor={themeColor} />
+           <SocialIcon url={contact.website} icon={Globe} label={t('Web')} themeColor={themeColor} onClick={() => track('link')} />
+           <SocialIcon url={social.linkedin} icon={LinkedinIcon} label={t('LinkedIn')} themeColor={themeColor} onClick={() => track('link')} />
+           <SocialIcon url={social.twitter} icon={TwitterIcon} label="X" themeColor={themeColor} onClick={() => track('link')} />
+           <SocialIcon url={social.instagram} icon={InstagramIcon} label={t('Insta')} themeColor={themeColor} onClick={() => track('link')} />
+           <SocialIcon url={social.github} icon={GithubIcon} label={t('Git')} themeColor={themeColor} onClick={() => track('link')} />
+           <SocialIcon url={social.matrix} icon={MatrixIcon} label="Matrix" themeColor={themeColor} onClick={() => track('link')} />
         </div>
 
         {/* Crédito a Swiish */}
@@ -3386,9 +3478,14 @@ function SortableLinkItem({ link, children }) {
   return children({ setNodeRef, style, attributes, listeners });
 }
 
-function EditorView({ data, setData, onBack, onSave, slug, settings, csrfToken, showAlert, darkMode, toggleDarkMode, isSaving, isSuccess, onLogout, onAccount }) {
+function EditorView({ data, setData, onBack, onSave, slug, settings, csrfToken, showAlert, darkMode, toggleDarkMode, isSaving, isSuccess, onLogout, onAccount, onContacts, onStats, userRole }) {
   const [activeTab, setActiveTab] = useState('details');
   const [isUploading, setIsUploading] = useState(false);
+  const TAB_LABELS = {
+    details: t('Details'), links: t('Links'), images: t('Images'), style: t('Style'),
+    sharing: t('Sharing'), privacy: t('Privacy'), trust: t('Trust'), sales: t('Sales')
+  };
+  const accentColor = settings?.theme_colors?.find(c => c.name === data.theme?.color)?.buttonStyle;
   const sensors = useSensors(
     useSensor(PointerSensor, {
       activationConstraint: { distance: 5 }
@@ -3495,6 +3592,12 @@ function EditorView({ data, setData, onBack, onSave, slug, settings, csrfToken, 
              </div>
           </div>
           <div className="flex items-center gap-2">
+            {onContacts && (
+              <button onClick={onContacts} className="px-4 py-2 rounded-full text-sm font-medium text-text-muted dark:text-text-muted-dark bg-card dark:bg-card-dark border border-border dark:border-border-dark hover:bg-surface dark:hover:bg-surface-dark transition-colors">{t('Contacts')}</button>
+            )}
+            {onStats && (
+              <button onClick={onStats} className="px-4 py-2 rounded-full text-sm font-medium text-text-muted dark:text-text-muted-dark bg-card dark:bg-card-dark border border-border dark:border-border-dark hover:bg-surface dark:hover:bg-surface-dark transition-colors">{t('Statistics')}</button>
+            )}
             {onAccount && (
               <button
                 onClick={onAccount}
@@ -3525,9 +3628,9 @@ function EditorView({ data, setData, onBack, onSave, slug, settings, csrfToken, 
         </div>
 
         <div className="flex-1 p-6 space-y-8">
-           <div className="flex p-1 bg-surface dark:bg-surface-dark rounded-input mb-6">
-              {['details', 'links', 'images', 'style', 'sharing', 'privacy'].map(tab => (
-                <button key={tab} onClick={() => setActiveTab(tab)} className={`flex-1 py-2 text-sm font-medium rounded-button capitalize transition-all ${activeTab === tab ? 'bg-card dark:bg-surface-dark shadow text-text-primary dark:text-text-primary-dark' : 'text-text-muted dark:text-text-muted-dark hover:text-text-primary dark:hover:text-text-primary-dark'}`}>{tab}</button>
+           <div className="flex p-1 bg-surface dark:bg-surface-dark rounded-input mb-6 overflow-x-auto">
+              {['details', 'links', 'images', 'style', 'sharing', 'privacy', 'trust', 'sales'].map(tab => (
+                <button key={tab} onClick={() => setActiveTab(tab)} className={`flex-1 py-2 text-sm font-medium rounded-button capitalize transition-all px-2 ${activeTab === tab ? 'bg-card dark:bg-surface-dark shadow text-text-primary dark:text-text-primary-dark' : 'text-text-muted dark:text-text-muted-dark hover:text-text-primary dark:hover:text-text-primary-dark'}`}>{TAB_LABELS[tab] || tab}</button>
               ))}
            </div>
 
@@ -3793,6 +3896,31 @@ function EditorView({ data, setData, onBack, onSave, slug, settings, csrfToken, 
               </div>
             )}
 
+            {activeTab === 'trust' && (
+              <div className="space-y-6">
+                {settings?.allow_trust_customisation === false ? (
+                  <LockedOption message={t('Your organisation has locked documents, certifications and projects. Contact your administrator to change them.')}>
+                    <TrustEditor data={data} setData={() => {}} csrfToken={csrfToken} showAlert={showAlert} />
+                  </LockedOption>
+                ) : (
+                  <TrustEditor data={data} setData={setData} csrfToken={csrfToken} showAlert={showAlert} />
+                )}
+              </div>
+            )}
+
+            {activeTab === 'sales' && (
+              <div className="space-y-6">
+                <Toggle
+                  label={t('Show the "Leave me your details" form')}
+                  description={t('Lets visitors leave their name, company and contact details on your card.')}
+                  checked={data.contactForm !== false}
+                  onChange={(checked) => setData(prev => ({ ...prev, contactForm: checked }))}
+                />
+                <div className="h-px bg-border-subtle" />
+                <SalesEditor data={data} setData={setData} isOwner={userRole === 'owner'} accent={accentColor} />
+              </div>
+            )}
+
             {activeTab === 'privacy' && (
               <div className="space-y-6">
                 {settings?.allow_privacy_customisation === false ? (
@@ -3851,7 +3979,7 @@ function EditorView({ data, setData, onBack, onSave, slug, settings, csrfToken, 
       
       <div className="hidden lg:flex w-1/2 bg-border-subtle dark:bg-card-dark items-center justify-center p-10 relative">
           <div className="w-[375px] h-[750px] bg-card dark:bg-main-dark rounded-[3rem] shadow-2xl border-device border-text-primary dark:border-border-dark overflow-hidden relative">
-            <CardDisplay data={data} settings={settings} darkMode={darkMode} toggleDarkMode={toggleDarkMode} />
+            <CardDisplay data={data} settings={settings} darkMode={darkMode} toggleDarkMode={toggleDarkMode} isPreview />
           </div>
       </div>
       <div className="fixed bottom-4 right-4 z-10 text-center group">
@@ -3992,12 +4120,12 @@ function ImageUpload({ label, image, onUpload, onRemove, isBanner, disabled = fa
   );
 }
 
-function SocialIcon({ url, icon: Icon, label, themeColor }) {
+function SocialIcon({ url, icon: Icon, label, themeColor, onClick }) {
   if (!url) return null;
   // Use theme color if available, otherwise default to indigo
   const hoverColor = themeColor?.buttonStyle || themeColor?.textStyle || '#4f46e5';
   return (
-    <a href={url} target="_blank" rel="noreferrer" className="flex flex-col items-center gap-2 group">
+    <a href={url} target="_blank" rel="noreferrer" onClick={onClick} className="flex flex-col items-center gap-2 group">
       <div className="w-full aspect-square rounded-input bg-surface dark:bg-surface-dark border border-border-subtle dark:border-border-dark flex items-center justify-center text-text-secondary dark:text-text-secondary-dark group-hover:scale-105 transition-transform group-hover:shadow-md group-hover:text-white" style={{ '--hover-bg': hoverColor }}>
         <style>{`.group:hover div { background-color: ${hoverColor}; border-color: ${hoverColor}; }`}</style>
         <Icon className="w-6 h-6" />
@@ -5445,7 +5573,8 @@ function SettingsView({ settings, setSettings, onBack, onSave, apiCall, showAler
     allow_image_customisation: settings.allow_image_customisation !== undefined ? Boolean(settings.allow_image_customisation) : true,
     allow_links_customisation: settings.allow_links_customisation !== undefined ? Boolean(settings.allow_links_customisation) : true,
     allow_privacy_customisation: settings.allow_privacy_customisation !== undefined ? Boolean(settings.allow_privacy_customisation) : true,
-    allow_send_details_customisation: settings.allow_send_details_customisation !== undefined ? Boolean(settings.allow_send_details_customisation) : true
+    allow_send_details_customisation: settings.allow_send_details_customisation !== undefined ? Boolean(settings.allow_send_details_customisation) : true,
+    allow_trust_customisation: settings.allow_trust_customisation !== undefined ? Boolean(settings.allow_trust_customisation) : true
   });
   const [editingColorIndex, setEditingColorIndex] = useState(null);
   const [isSaving, setIsSaving] = useState(false);
@@ -5486,7 +5615,8 @@ function SettingsView({ settings, setSettings, onBack, onSave, apiCall, showAler
       allow_image_customisation: settings.allow_image_customisation !== undefined ? Boolean(settings.allow_image_customisation) : true,
       allow_links_customisation: settings.allow_links_customisation !== undefined ? Boolean(settings.allow_links_customisation) : true,
       allow_privacy_customisation: settings.allow_privacy_customisation !== undefined ? Boolean(settings.allow_privacy_customisation) : true,
-      allow_send_details_customisation: settings.allow_send_details_customisation !== undefined ? Boolean(settings.allow_send_details_customisation) : true
+      allow_send_details_customisation: settings.allow_send_details_customisation !== undefined ? Boolean(settings.allow_send_details_customisation) : true,
+      allow_trust_customisation: settings.allow_trust_customisation !== undefined ? Boolean(settings.allow_trust_customisation) : true
     });
   }, [settings]);
 
@@ -5526,7 +5656,11 @@ function SettingsView({ settings, setSettings, onBack, onSave, apiCall, showAler
           allow_image_customisation: Boolean(localSettings.allow_image_customisation),
           allow_links_customisation: Boolean(localSettings.allow_links_customisation),
           allow_privacy_customisation: Boolean(localSettings.allow_privacy_customisation),
-          allow_send_details_customisation: Boolean(localSettings.allow_send_details_customisation)
+          allow_send_details_customisation: Boolean(localSettings.allow_send_details_customisation),
+          allow_trust_customisation: Boolean(localSettings.allow_trust_customisation),
+          org_phone: localSettings.org_phone || '',
+          org_email: localSettings.org_email || '',
+          org_website: localSettings.org_website || ''
         })
       });
 
@@ -5766,6 +5900,20 @@ function SettingsView({ settings, setSettings, onBack, onSave, apiCall, showAler
                     className="w-full px-4 py-2.5 rounded-input border border-border dark:border-border-dark bg-input-bg dark:bg-input-bg-dark text-text-primary dark:text-text-primary-dark focus:outline-none focus:ring-2 focus:ring-2 focus:ring-focus-ring dark:focus:ring-focus-ring-dark focus:border-action dark:focus:border-action-dark"
                     placeholder={t('Organisation Name')}
                   />
+                  <div className="mt-4 space-y-3">
+                    <p className="text-xs text-text-secondary dark:text-text-muted-dark">{t('General contact details. They are shown on the page of a deactivated card.')}</p>
+                    {[['org_phone', t('General phone'), 'tel'], ['org_email', t('General email'), 'email'], ['org_website', t('Website (https://...)'), 'url']].map(([key, label, type]) => (
+                      <input
+                        key={key}
+                        type={type}
+                        value={localSettings[key] || ''}
+                        onChange={(e) => setLocalSettings(prev => ({ ...prev, [key]: e.target.value }))}
+                        className="w-full px-4 py-2.5 rounded-input border border-border dark:border-border-dark bg-input-bg dark:bg-input-bg-dark text-text-primary dark:text-text-primary-dark focus:outline-none focus:ring-2 focus:ring-focus-ring dark:focus:ring-focus-ring-dark"
+                        placeholder={label}
+                        aria-label={label}
+                      />
+                    ))}
+                  </div>
                 </div>
               )}
             </div>
@@ -5858,6 +6006,20 @@ function SettingsView({ settings, setSettings, onBack, onSave, apiCall, showAler
                   description={t('When enabled, users can enable/disable the send-your-details CTA and its individual channels. When disabled, these options are locked to their current values.')}
                   checked={localSettings.allow_send_details_customisation === true}
                   onChange={(checked) => setLocalSettings(prev => ({ ...prev, allow_send_details_customisation: checked }))}
+                />
+              </div>
+
+              {/* Trust Group: documents, certifications and projects */}
+              <div className="bg-surface dark:bg-card-dark/50 rounded-input p-5 space-y-4">
+                <div>
+                  <h3 className="text-sm font-semibold text-text-primary dark:text-text-primary-dark mb-2">{t('Documents, certifications and projects')}</h3>
+                  <p className="text-xs text-text-secondary dark:text-text-muted-dark mb-4">{t('Control whether users can change the PDF documents, certifications and brands, and project photos on their cards.')}</p>
+                </div>
+                <Toggle
+                  label={t('Allow users to edit documents, certifications and projects')}
+                  description={t('When disabled, these sections are locked to their current values. To set them for everyone, enable this, edit the cards, and disable it again.')}
+                  checked={localSettings.allow_trust_customisation === true}
+                  onChange={(checked) => setLocalSettings(prev => ({ ...prev, allow_trust_customisation: checked }))}
                 />
               </div>
                 </div>
