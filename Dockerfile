@@ -45,6 +45,7 @@ COPY src/i18n/ ./src/i18n/
 COPY matrix-url.js .
 COPY short-code.js .
 COPY email-validation.js .
+COPY vendedor.js .
 COPY database.json .
 COPY migrations/ ./migrations/
 
