@@ -3862,8 +3862,8 @@ function EditorView({ data, setData, onBack, onSave, slug, settings, csrfToken, 
                 ) : (
                   <>
                     {isUploading && <div className="text-center text-sm text-indigo-600 dark:text-indigo-400 animate-pulse">{t('Uploading image...')}</div>}
-                    <ImageUpload label={t('Profile Picture')} image={data.images.avatar} onUpload={e => handleImageUpload(t('avatar'), e)} onRemove={() => handleInputChange('images', t('avatar'), null)} />
-                    <ImageUpload label={t('Header Banner')} image={data.images.banner} onUpload={e => handleImageUpload(t('banner'), e)} onRemove={() => handleInputChange('images', t('banner'), null)} isBanner />
+                    <ImageUpload label={t('Profile Picture')} image={data.images.avatar} onUpload={e => handleImageUpload('avatar', e)} onRemove={() => handleInputChange('images', 'avatar', null)} />
+                    <ImageUpload label={t('Header Banner')} image={data.images.banner} onUpload={e => handleImageUpload('banner', e)} onRemove={() => handleInputChange('images', 'banner', null)} isBanner />
                   </>
                 )}
               </div>
